@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drone crop monitoring</title>
+<meta name="claude:search" content="A dashboard for a crop-survey drone that logs readings to ThingSpeak and takes commands from Blynk. It shows a field map coloured by NDVI along the drone's lawnmower flight path, eight ThingSpeak-style field charts, a Blynk-style phone panel with gauges and switches, and a flight log. Also called a UAV precision agriculture monitor or IoT cloud dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1611);--ink:light-dark(#14211a,#e4ede6);--mut:light-dark(#56665d,#9db0a4);
+--line:light-dark(#dde4de,#22342a);--card:light-dark(#ffffff,#111f18);--alt:light-dark(#f2f3f0,#0e1a14);
+--fd:light-dark(#123f2e,#0b2a1f);--fd2:light-dark(#1b5440,#143d2d);--on:#eef5ef;--on2:#b8cdbf;--acc:#ffd84d;
+--tsr:light-dark(#d62020,#ff6b61);--bk:#1fb57f;--good:#0aac23;--warn:#fbb315;--crit:#dc3c3d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}td code{overflow-wrap:normal;white-space:nowrap}
+a{color:inherit}
+header.band{background:var(--fd);color:var(--on);padding-bottom:0}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+h1{font:700 clamp(32px,5vw,48px)/1.05 Barlow,system-ui,sans-serif;margin:0 0 10px}
+.sub{margin:0;color:var(--on2);max-width:64ch}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1);font-size:14px;font-weight:500}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--acc);flex:none}
+.chip.live i{background:#3ddc84}
+.err{margin:12px 0 0;padding:10px 14px;border-radius:8px;background:rgba(0,0,0,.25);color:var(--on);font-size:15px}
+nav.tabs{display:flex;gap:4px;margin-top:20px}
+nav a{flex:none;display:flex;align-items:center;color:var(--on2);text-decoration:none;padding:0 14px;min-height:46px;font-weight:600;border-bottom:3px solid transparent}
+nav a[aria-current=page]{color:var(--on);border-bottom-color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h2{font:600 clamp(22px,2.6vw,30px)/1.15 Barlow,system-ui,sans-serif;margin:0 0 10px}
+h3{font:600 18px/1.3 Barlow,system-ui,sans-serif;margin:0 0 8px}
+.muted{color:var(--mut)}
+.small{font-size:14px}
+.field{background:var(--fd);color:var(--on)}
+.ov{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:28px}
+@media(max-width:880px){.ov{grid-template-columns:minmax(0,1fr)}}
+.phase{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--on2);font-size:15px;margin-bottom:10px}
+.phase b{color:var(--on);font-weight:600}
+.mapbox{position:relative}
+#map{display:block;width:100%}
+#map text{fill:var(--on);font:600 13px Barlow,sans-serif;paint-order:stroke;stroke:var(--fd);stroke-width:4px;stroke-linejoin:round}
+.scale{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:12px;font-size:14px;color:var(--on2)}
+.scale div{height:10px;border-radius:5px;background:linear-gradient(90deg,#b5612a,#a3a69c 50%,#43c06b)}
+.stat{margin:10px 0 0;color:var(--on2);font-size:14px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.14);border-radius:10px;overflow:hidden;align-self:start}
+.fig{background:var(--fd);padding:14px 16px}
+.fig .l{font-size:14px;color:var(--on2)}
+.fig .v{font:600 34px/1.1 'Barlow Semi Condensed',Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.fig .v small{font:500 16px Barlow,sans-serif;margin-left:4px;color:var(--on2)}
+.fig .d{font-size:13px;color:var(--on2)}
+.tag{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:600;margin-top:4px}
+.tag i{width:9px;height:9px;border-radius:50%;flex:none}
+.tag.good i{background:var(--good)}.tag.warn i{background:var(--warn)}.tag.crit i{background:var(--crit);border-radius:2px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:28px}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{padding:9px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
+ul.list li span:last-child{color:var(--mut);text-align:right;font-size:14px}
+.ts{background:var(--alt)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px}
+.tshead{padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px}
+@media(max-width:640px){.tshead{grid-template-columns:minmax(0,1fr)}}
+.tshead p{margin:2px 0;font-size:15px}
+.tsgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px;margin-top:16px}
+.tsh{padding:8px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;color:var(--mut)}
+.tst{text-align:center;font-weight:600;font-size:14px;margin:8px 0 0}
+.chart{position:relative;padding:0 8px 6px}
+.chart svg{display:block;width:100%}
+.chart svg text{fill:var(--mut);font:12px Barlow,sans-serif;paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.chart .g{stroke:var(--line)}.chart .ref{stroke:var(--mut);stroke-dasharray:4 4}
+.chart .ln{fill:none;stroke:var(--tsr);stroke-width:2;stroke-linejoin:round}
+.chart .dt{fill:var(--tsr)}.chart .xh{stroke:var(--mut)}.chart .hd{fill:var(--tsr);stroke:var(--card);stroke-width:2}
+.tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:6px 9px;border-radius:6px;opacity:0;transform:translate(-50%,calc(-100% - 10px));max-width:260px;z-index:2}
+.mapbox .tip{background:#fff;color:#14211a}
+.bk{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:36px;align-items:start}
+@media(max-width:880px){.bk{grid-template-columns:minmax(0,1fr)}}
+.phone{background:#f3f4f6;color:#1d2330;border-radius:38px;padding:16px 14px 18px;border:10px solid #1d2330;max-width:380px;width:100%;margin:0 auto}
+.pbar{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 12px;font-weight:700;font-size:17px}
+.online{font-size:13px;font-weight:600;display:inline-flex;gap:6px;align-items:center;color:#13805a}
+.online i{width:8px;height:8px;border-radius:50%;background:#1fb57f}
+.online.off{color:#8a5a00}.online.off i{background:#fbb315}
+.pg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.w{background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 1px 2px rgba(0,0,0,.07)}
+.w.wide{grid-column:1/-1}
+.wl{font-size:13px;color:#5b6472;font-weight:600}
+.gauge{display:block;width:100%}
+.gauge .tr{stroke:#e3e6ea}.gauge .vl{stroke:var(--bk)}
+.gauge .gv{font:600 22px 'Barlow Semi Condensed',Barlow,sans-serif;fill:#1d2330}
+.gauge .gm{font:12px Barlow,sans-serif;fill:#6b7380}
+.sw{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0;border:0;background:none;cursor:pointer;font:600 14px Barlow,sans-serif;color:#1d2330;text-align:left}
+.sw .tr{flex:none;width:52px;height:30px;border-radius:99px;background:#c9ced6;position:relative;transition:background .15s}
+.sw .tr::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true] .tr{background:var(--bk)}.sw[aria-checked=true] .tr::after{left:25px}
+.sw:disabled{cursor:not-allowed;opacity:.55}
+.ev{list-style:none;margin:6px 0 0;padding:0;font-size:14px}
+.ev li{padding:6px 0;border-top:1px solid #eceef1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px}
+.ev code{font-size:13px;color:#13805a}
+.ev span{color:#5b6472;grid-column:1/-1}
+.pnote{font-size:13px;color:#5b6472;margin:10px 4px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:14px}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px Barlow,sans-serif;cursor:pointer}
+.btn.pri{background:var(--fd);color:var(--on);border-color:var(--fd)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+form{display:grid;gap:6px;max-width:560px}
+label{font-weight:600;font-size:15px;margin-top:10px}
+input,textarea{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+textarea{min-height:140px;font:14px/1.4 ui-monospace,Consolas,monospace}
+details{margin-top:28px;max-width:720px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.note{background:var(--alt);border-radius:8px;padding:12px 16px;margin:0 0 20px;max-width:720px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="head">
+   <div>
+    <h1>Drone crop monitoring</h1>
+    <p class="sub">A multispectral drone surveys a 250 × 125 m plot in 50 waypoints. Every reading is logged to ThingSpeak, and the Blynk app starts the mission and switches the sprayer.</p>
+   </div>
+   <span id="mode" class="chip"><i></i><span>Starting…</span></span>
+  </div>
+  <p id="err" class="err" hidden></p>
+  <nav class="tabs scroll" aria-label="Views">
+   <a href="#overview">Overview</a><a href="#thingspeak">ThingSpeak</a><a href="#blynk">Blynk</a><a href="#log">Flight log</a><a href="#connect">Connect</a>
+  </nav>
+ </div>
+</header>
+
+<main>
+<section id="v-overview">
+ <div class="band field">
+  <div class="wrap ov">
+   <div>
+    <h2 id="finding">Waiting for the first reading</h2>
+    <div class="phase" id="phase"></div>
+    <div class="mapbox" id="mapbox"><svg id="map" role="img" aria-label="Field map: cells coloured by NDVI, with the drone's flight path"></svg><div class="tip" id="maptip"></div></div>
+    <div class="scale"><span>Stressed 0.2</span><div></div><span>0.9 Healthy</span></div>
+    <p class="stat" id="laststat"></p>
+   </div>
+   <div class="figs" id="figs"></div>
+  </div>
+ </div>
+ <div class="band">
+  <div class="wrap cols">
+   <div><h3>Irrigate these cells</h3><p class="small muted">Low NDVI with dry soil: water stress, so spraying won't help.</p><ul class="list" id="dry"></ul></div>
+   <div><h3>Pest or disease cells</h3><p class="small muted">Low NDVI with moist soil: sprayed when the sprayer is on.</p><ul class="list" id="pest"></ul></div>
+   <div><h3>Alerts</h3><p class="small muted">From the status text each reading carries.</p><ul class="list" id="alerts"></ul></div>
+  </div>
+ </div>
+</section>
+
+<section id="v-thingspeak" class="band ts" hidden>
+ <div class="wrap">
+  <div class="card tshead">
+   <div>
+    <h2 id="ts-name">Drone crop survey</h2>
+    <p><span class="muted">Channel ID:</span> <b id="ts-id">demo</b> · <span class="muted">Access:</span> Public · <span class="muted">Fields:</span> 8 + location + status</p>
+    <p><span class="muted">Created:</span> <span id="ts-created">–</span> · <span class="muted">Last entry:</span> <span id="ts-last">–</span> · <span class="muted">Entries:</span> <span id="ts-count">–</span></p>
+   </div>
+   <div id="ts-link"></div>
+  </div>
+  <div class="tsgrid" id="ts-charts"></div>
+  <div class="card" style="margin-top:16px">
+   <div class="tsh">Status updates</div>
+   <ul class="list" id="ts-status" style="padding:0 14px 6px"></ul>
+  </div>
+ </div>
+</section>
+
+<section id="v-blynk" class="band" hidden>
+ <div class="wrap bk">
+  <div class="phone">
+   <div class="pbar"><span>Survey drone</span><span class="online" id="bk-on"><i></i><span>Online</span></span></div>
+   <div class="pg">
+    <div class="w"><div class="wl">NDVI · V0</div><svg class="gauge" id="g0" viewBox="0 0 140 100"></svg></div>
+    <div class="w"><div class="wl">Battery · V1</div><svg class="gauge" id="g1" viewBox="0 0 140 100"></svg></div>
+    <div class="w"><div class="wl">Soil moisture · V2</div><svg class="gauge" id="g2" viewBox="0 0 140 100"></svg></div>
+    <div class="w">
+     <div class="wl">Mission · V3</div>
+     <button class="sw" id="sw-mission" role="switch" aria-checked="true"><span class="tr"></span><span id="sw-mission-l">Flying</span></button>
+     <div class="wl">Sprayer · V4</div>
+     <button class="sw" id="sw-sprayer" role="switch" aria-checked="true"><span class="tr"></span><span id="sw-sprayer-l">On</span></button>
+    </div>
+    <div class="w wide"><div class="wl">Events</div><ul class="ev" id="bk-ev"></ul></div>
+   </div>
+   <p class="pnote" id="bk-note"></p>
+  </div>
+  <div>
+   <h2>Blynk template</h2>
+   <p>Five datastreams fit the free plan. The simulator writes V0 to V2 and reads V3 and V4 before every reading, so flipping a switch in the Blynk app changes what the drone does next.</p>
+   <div class="scroll"><table class="stack">
+    <thead><tr><th>Pin</th><th>Datastream</th><th>Type</th><th>Range</th><th>Widget</th></tr></thead>
+    <tbody>
+     <tr><td>V0</td><td>NDVI</td><td>Double</td><td>0 – 1</td><td>Gauge</td></tr>
+     <tr><td>V1</td><td>Battery</td><td>Double</td><td>0 – 100 %</td><td>Gauge</td></tr>
+     <tr><td>V2</td><td>Soil moisture</td><td>Double</td><td>0 – 60 %</td><td>Gauge</td></tr>
+     <tr><td>V3</td><td>Mission</td><td>Integer</td><td>0 / 1</td><td>Switch</td></tr>
+     <tr><td>V4</td><td>Sprayer</td><td>Integer</td><td>0 / 1</td><td>Switch</td></tr>
+    </tbody>
+   </table></div>
+   <h3 style="margin-top:24px">Events</h3>
+   <div class="scroll"><table class="stack">
+    <thead><tr><th>Event code</th><th>Raised when</th></tr></thead>
+    <tbody>
+     <tr><td><code>low_battery</code></td><td>Battery at or below 25 %; the drone returns home and resumes later</td></tr>
+     <tr><td><code>high_wind</code></td><td>Wind above 8 m/s; the drone holds position</td></tr>
+     <tr><td><code>crop_stress</code></td><td>First pest cell and first water-stress cell of each mission</td></tr>
+    </tbody>
+   </table></div>
+   <p class="small muted">If your plan allows more datastreams, add wind, altitude and spray tank on V5 to V7 and list them under <code>pins</code> in config.json.</p>
+  </div>
+ </div>
+</section>
+
+<section id="v-log" class="band" hidden>
+ <div class="wrap">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px">
+   <h2 style="margin:0">Flight log</h2>
+   <div class="row"><span class="small muted" id="copymsg"></span><button class="btn" id="copy" type="button">Copy as CSV</button></div>
+  </div>
+  <p class="small muted" id="logcount"></p>
+  <div class="scroll"><table class="stack" id="logt"></table></div>
+ </div>
+</section>
+
+<section id="v-connect" class="band" hidden>
+ <div class="wrap">
+  <h2>Connect your channel</h2>
+  <p class="note">This page reads ThingSpeak and Blynk straight from your browser. Pages hosted on claude.ai can't contact other sites, so there it shows a saved snapshot of the channel, demo data, or a pasted export. For live data, open <code>dashboard/index.html</code> from your computer or host it on GitHub Pages.</p>
+  <form id="cf">
+   <label for="c-ch">ThingSpeak channel ID</label>
+   <input id="c-ch" inputmode="numeric" autocomplete="off" placeholder="e.g. 2791234">
+   <label for="c-rk">Read API key (only for a private channel)</label>
+   <input id="c-rk" autocomplete="off">
+   <label for="c-bs">Blynk server</label>
+   <input id="c-bs" autocomplete="off" value="blynk.cloud">
+   <label for="c-bt">Blynk auth token (optional: lets the switches here control the drone)</label>
+   <input id="c-bt" type="password" autocomplete="off">
+   <p class="small muted">Saved only in this browser.</p>
+   <div class="row"><button class="btn pri" type="submit">Connect</button><button class="btn" type="button" id="c-demo">Use demo data</button></div>
+   <p id="c-msg" class="small"></p>
+  </form>
+  <details>
+   <summary>Paste a ThingSpeak export instead</summary>
+   <p class="small">Open <code>https://api.thingspeak.com/channels/YOUR_ID/feeds.json?results=300&amp;location=true&amp;status=true</code> in your browser, copy everything, and paste it here. This works on claude.ai too.</p>
+   <textarea id="c-paste" spellcheck="false" aria-label="ThingSpeak feeds JSON"></textarea>
+   <div class="row" style="margin-top:8px"><button class="btn" type="button" id="c-load">Show this data</button><span id="p-msg" class="small"></span></div>
+  </details>
+ </div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* Plot layout: keep in step with simulator/drone_sim.py */
+const PLOT={lat0:13.2905,lon0:77.5412,home:[-12,-15]};
+const NWP=50,STRESS=.55,DRY=25,RTH=25,WIND=8,SPRAY=8;
+const COS=Math.cos(PLOT.lat0*Math.PI/180);
+const toLL=(x,y)=>[+(PLOT.lat0+y/111320).toFixed(6),+(PLOT.lon0+x/(111320*COS)).toFixed(6)];
+const toXY=(lat,lon)=>[(lon-PLOT.lon0)*111320*COS,(lat-PLOT.lat0)*111320];
+const wpCell=i=>{const r=Math.floor(i/10);return[r%2===0?i%10:9-i%10,r]};
+const cellWp=(c,r)=>r*10+(r%2===0?c:9-c);
+const cellName=(c,r)=>'ABCDEFGHIJ'[c]+(r+1);
+const bump=(c,r,cc,cr,rad)=>Math.max(0,1-(Math.hypot(c-cc,r-cr)/rad)**2);
+const FIELDS=['NDVI','Soil moisture (%)','Canopy temp (C)','Humidity (%)','Wind speed (m/s)','Battery (%)','Altitude (m)','Spray tank (%)'];
+const FD=[
+ {l:'NDVI',u:'',d:2,lo:0,hi:1,ref:.55,rl:'0.55 stress line',st:v=>v<STRESS?['warn','Stressed']:['good','Healthy']},
+ {l:'Soil moisture',u:'%',d:1,lo:0,hi:60,ref:25,rl:'25 % dry',st:v=>v<DRY?['warn','Dry']:['good','Moist']},
+ {l:'Canopy temperature',u:'°C',d:1,lo:20,hi:40,st:v=>v>33?['warn','Heat stress']:['good','Normal']},
+ {l:'Humidity',u:'%',d:0,lo:0,hi:100},
+ {l:'Wind speed',u:'m/s',d:1,lo:0,hi:12,ref:8,rl:'8 m/s hold',st:v=>v>WIND?['crit','Holding']:v>6?['warn','Gusty']:['good','Calm']},
+ {l:'Battery',u:'%',d:0,lo:0,hi:100,ref:25,rl:'25 % return home',st:v=>v<=RTH?['crit','Return home']:v<=40?['warn','Low']:['good','OK']},
+ {l:'Altitude',u:'m',d:1,lo:0,hi:40},
+ {l:'Spray tank',u:'%',d:0,lo:0,hi:100,st:v=>v<20?['warn','Refill']:['good','OK']}
+];
+
+/* ---------- demo simulator: a port of drone_sim.py ---------- */
+function rng(seed){let a=seed>>>0;const u=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
+ return{random:u,gauss:(m,s)=>m+s*Math.sqrt(-2*Math.log(1-u()))*Math.cos(2*Math.PI*u()),uniform:(a,b)=>a+(b-a)*u()}}
+class Sim{
+ constructor(seed){this.r=rng(seed);this.phase='ground';this.mission=1;this.wp=0;this.bat=100;this.tank=100;this.alt=0;[this.x,this.y]=PLOT.home;this.wind=3.5;this.hum=62;this.amb=28;this.sev=1;this.reset()}
+ reset(){this.sprayed=0;this.pest=0;this.dry=0}
+ weather(){const r=this.r;this.wind+=r.gauss(0,.4)+.15*(3.5-this.wind);if(r.random()<.03)this.wind=r.uniform(8.2,9.5);this.wind=Math.min(10,Math.max(.5,this.wind));this.hum=Math.min(78,Math.max(50,this.hum+r.gauss(0,.8)));this.amb=Math.min(33,Math.max(25,this.amb+r.gauss(0,.15)))}
+ read(c,rw){const r=this.r,water=bump(c,rw,2,3.2,2.2),pest=bump(c,rw,7.3,1,2)*this.sev;const nt=Math.max(.15,.8-.04*rw/5-.42*water-.4*pest);let red=Math.max(.03,.04+.22*(.85-nt));let nir=red*(1+nt)/(1-nt);nir*=1+r.gauss(0,.03);red*=1+r.gauss(0,.03);
+  return{ndvi:(nir-red)/(nir+red),soil:Math.min(60,Math.max(5,34-17*water+r.gauss(0,1.5))),can:this.amb+4.5*water+1.5*pest+r.gauss(0,.3)}}
+ step(on,spray){
+  this.weather();const f={};let st='';const tag='M'+this.mission,W=`WP ${this.wp+1}/${NWP}`;
+  if(this.phase==='ground'){this.alt=0;[this.x,this.y]=PLOT.home;
+   if(this.bat<95||this.tank<100){this.bat=100;this.tank=100;st=`${tag} on pad: battery and tank swapped`}
+   else if(on){this.phase='takeoff';this.alt=15;this.bat-=2.5;st=`${tag} taking off, ${this.wp?'resuming':'starting'} at ${W}`}
+   else st=`${tag} on pad: waiting for the mission switch`}
+  else if(this.phase==='takeoff'){this.phase='survey';this.alt=30;this.bat-=1;st=`${tag} climbing to 30 m`}
+  else if(this.phase==='survey'){
+   if(this.wp>=NWP){this.phase='rth';st=`${tag} survey done: ${this.pest} pest cells (${this.sprayed} sprayed), ${this.dry} dry cells`;this.alt=30;this.bat-=1}
+   else if(!on){this.phase='rth';st=`${tag} recalled from the app at ${W}`;this.bat-=1}
+   else if(this.bat<=RTH){this.phase='rth';st=`${tag} battery ${Math.round(this.bat)}%, returning home from ${W}`;this.bat-=1}
+   else if(this.wind>WIND){st=`${tag} holding at ${W}: wind ${this.wind.toFixed(1)} m/s`;this.bat-=.8}
+   else{const[c,rw]=wpCell(this.wp);this.x=(c+.5)*25;this.y=(rw+.5)*25;this.alt=30+this.r.gauss(0,.4);const s=this.read(c,rw);f.ndvi=s.ndvi;f.soil=s.soil;f.can=s.can;this.bat-=1.3;const n=s.ndvi.toFixed(3);
+    if(s.ndvi>=STRESS)st=`${tag} ${W} healthy, NDVI ${n}`;
+    else if(s.soil<DRY){this.dry++;st=`${tag} ${W} water stress, NDVI ${n} soil ${s.soil.toFixed(1)}%: irrigate`}
+    else{this.pest++;if(spray&&this.tank>=SPRAY){this.tank-=SPRAY;this.bat-=.5;this.sprayed++;st=`${tag} ${W} pest suspected, NDVI ${n}: sprayed`}
+     else st=`${tag} ${W} pest suspected, NDVI ${n}: not sprayed (${spray?'tank empty':'sprayer off'})`}
+    this.wp++}}
+  else if(this.phase==='rth'){this.phase='land';[this.x,this.y]=PLOT.home;this.alt=12;this.bat-=1.5;st=`${tag} over the pad, descending`}
+  else{this.phase='ground';this.alt=0;this.bat-=.5;
+   if(this.wp>=NWP){this.sev=this.sprayed?Math.max(.3,this.sev-.25):Math.min(1.3,this.sev+.1);st=`${tag} landed, mission complete`;this.mission++;this.wp=0;this.reset()}
+   else st=`${tag} landed, survey paused at ${W}`}
+  this.bat=Math.max(0,this.bat);const[lat,lon]=toLL(this.x,this.y);const rd=(v,d)=>v==null?null:+v.toFixed(d);
+  return{f:[rd(f.ndvi,3),rd(f.soil,1),rd(f.can,1),rd(this.hum,1),rd(this.wind,1),rd(this.bat,1),rd(this.alt,1),rd(this.tank,0)],lat,lon,status:st}}
+}
+
+/* ---------- state ---------- */
+const S={mode:'demo',entries:[],meta:null,ctl:{mission:true,sprayer:true},cfg:{},snap:null,timer:0,err:'',fetched:0,bkOk:null};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+/* the channel this page opens on when the viewer hasn't chosen one */
+const HOME_CH='3623433';
+S.cfg=store.get('dcm-cfg')||{ch:HOME_CH};S.snap=store.get('dcm-snap');
+
+const pm=s=>{const m=/^M(\d+)/.exec(s||'');return m?+m[1]:0};
+const fmt=(v,d)=>v==null?'–':(+v).toFixed(d);
+const tm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+' s ago':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'};
+const lastVal=i=>{let a=null,b=null;for(let k=S.entries.length-1;k>=0;k--){const v=S.entries[k].f[i];if(v!=null){if(a==null)a=v;else{b=v;break}}}return[a,b]};
+
+/* ---------- analysis ---------- */
+function analyze(){
+ const E=S.entries,last=E[E.length-1],cur=last?pm(last.status):0,cells=new Map(),path=[];
+ // the current mission is the trailing run of entries with the latest mission tag,
+ // so a restarted simulator that reuses a number doesn't mix in an older run
+ let from=E.length;while(from>0&&pm(E[from-1].status)===cur)from--;
+ for(const[idx,e]of E.entries()){
+  if(e.f[0]==null||e.lat==null||e.lon==null)continue;
+  const[x,y]=toXY(e.lat,e.lon),c=Math.floor(x/25),r=Math.floor(y/25);
+  if(c<0||c>9||r<0||r>4)continue;
+  const m=pm(e.status),isCur=!cur||idx>=from,st=e.status||'';
+  const kind=e.f[0]>=STRESS?'ok':(e.f[1]!=null&&e.f[1]<DRY)?'dry':'pest';
+  cells.set(c+','+r,{c,r,v:e.f[0],soil:e.f[1],can:e.f[2],t:+e.t,m,cur:isCur,kind,spr:/: sprayed/.test(st)});
+  if(isCur)path.push([c,r]);
+ }
+ const C=[...cells.values()].filter(x=>x.cur);
+ return{cur,cells,path,last,C,dry:C.filter(x=>x.kind==='dry'),pest:C.filter(x=>x.kind==='pest')};
+}
+function phaseOf(st){st=st||'';
+ return/holding/.test(st)?'Holding for wind':/taking off|climbing/.test(st)?'Taking off':/returning|recalled|survey done|descending/.test(st)?'Returning home':/landed|on pad/.test(st)?'On the pad':/WP \d+/.test(st)?'Surveying':'No status'}
+const ALERTS=[[/holding at/,'crit','High wind hold','high_wind'],[/returning home from/,'crit','Low battery','low_battery'],[/recalled/,'warn','Recalled from app',''],[/water stress/,'warn','Water stress found','crop_stress'],[/pest suspected/,'warn','Pest suspected','crop_stress'],[/survey done/,'good','Survey complete','']];
+function alerts(){const out=[],seen=new Set();let prev='';
+ for(const e of S.entries){const st=e.status||'';const a=ALERTS.find(x=>x[0].test(st));const key=a?pm(st)+a[2]:'';
+  if(a&&!(seen.has(key)&&a[2]!=='High wind hold')&&!(a[2]==='High wind hold'&&prev===key)){seen.add(key);out.push({t:+e.t,cls:a[1],name:a[2],code:a[3],st})}
+  prev=key}
+ return out.reverse()}
+
+/* ---------- colour ---------- */
+const STOPS=[[.2,[181,97,42]],[.55,[163,166,156]],[.9,[67,192,107]]];
+function ndviColor(v){if(v<=STOPS[0][0])return`rgb(${STOPS[0][1]})`;if(v>=STOPS[2][0])return`rgb(${STOPS[2][1]})`;
+ const k=v<STOPS[1][0]?0:1,[a,ca]=STOPS[k],[b,cb]=STOPS[k+1],t=(v-a)/(b-a);return`rgb(${ca.map((x,i)=>Math.round(x+(cb[i]-x)*t))})`}
+
+/* ---------- overview ---------- */
+let A=null;
+function drawMap(){
+ const box=$('mapbox'),svg=$('map'),W=box.clientWidth;if(!W||!A)return;
+ const X0=-30,X1=262,Y0=-30,Y1=154,sc=W/(X1-X0),H=Math.round((Y1-Y0)*sc);
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+ const px=x=>((x-X0)*sc).toFixed(1),py=y=>((Y1-y)*sc).toFixed(1),cs=25*sc,g=Math.max(1,sc*.6);
+ let s=`<rect x="${px(0)}" y="${py(125)}" width="${250*sc}" height="${125*sc}" rx="4" fill="var(--fd2)"/>`;
+ for(let y=2.5;y<125;y+=5)s+=`<line x1="${px(0)}" x2="${px(250)}" y1="${py(y)}" y2="${py(y)}" stroke="rgba(255,255,255,.07)"/>`;
+ for(let r=0;r<5;r++)for(let c=0;c<10;c++){const k=A.cells.get(c+','+r);
+  s+=k?`<rect x="${px(c*25)}" y="${py(r*25+25)}" width="${cs}" height="${cs}" fill="${ndviColor(k.v)}" opacity="${k.cur?1:.4}" stroke="var(--fd)" stroke-width="${g*2}"/>`
+      :`<rect x="${px(c*25)}" y="${py(r*25+25)}" width="${cs}" height="${cs}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/>`}
+ const ctr=([c,r])=>`${px(c*25+12.5)},${py(r*25+12.5)}`;
+ s+=`<polyline points="${Array.from({length:NWP},(_,i)=>ctr(wpCell(i))).join(' ')}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.5" stroke-dasharray="3 5"/>`;
+ if(A.path.length>1)s+=`<polyline points="${A.path.map(ctr).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>`;
+ for(const k of A.C)if(k.spr)s+=`<circle cx="${px(k.c*25+12.5)}" cy="${py(k.r*25+12.5)}" r="${cs*.2}" fill="none" stroke="#fff" stroke-width="2"/>`;
+ const sp=A.pest.filter(k=>k.spr).length,labs=[];
+ for(const[L,text]of[[A.dry,`Water stress: irrigate ${A.dry.length}`],[A.pest,`Pest patch: ${sp} of ${A.pest.length} sprayed`]]){if(!L.length)continue;
+  const cx=+px(L.reduce((a,k)=>a+k.c,0)/L.length*25+12.5),w=text.length*6.9,x=Math.min(Math.max(cx-w/2,4),W-4-w);
+  labs.push({cx,x,w,text,top:py(Math.max(...L.map(k=>k.r))*25+25),y:+py(131)})}
+ if(labs.length===2&&labs[0].x+labs[0].w+8>labs[1].x&&labs[1].x+labs[1].w+8>labs[0].x)labs[1].y=+py(142);
+ for(const b of labs)s+=`<line x1="${b.cx}" x2="${b.cx}" y1="${b.y-2}" y2="${b.top}" stroke="var(--on)" stroke-width="1.5"/><text x="${b.x}" y="${b.y}" dy="-5">${esc(b.text)}</text>`;
+ const[hx,hy]=PLOT.home,hr=Math.max(9,sc*6);s+=`<circle cx="${px(hx)}" cy="${py(hy)}" r="${hr}" fill="none" stroke="var(--on2)" stroke-width="2"/><text x="${px(hx)}" y="${py(hy)}" dy="5" text-anchor="middle">H</text>`;
+ s+=`<text x="${+px(hx)+hr+6}" y="${py(hy)}" dy="5">Take-off pad</text>`;
+ const L=A.last;if(L&&L.lat!=null){const[x,y]=toXY(L.lat,L.lon),dx=+px(x),dy=+py(y),q=Math.max(6,sc*3.2);
+  s+=`<g transform="translate(${dx},${dy})"><line x1="${-q}" y1="${-q}" x2="${q}" y2="${q}" stroke="var(--acc)" stroke-width="2.5"/><line x1="${q}" y1="${-q}" x2="${-q}" y2="${q}" stroke="var(--acc)" stroke-width="2.5"/>`+
+   [[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>`<circle cx="${a}" cy="${b}" r="${q*.62}" fill="rgba(18,63,46,.6)" stroke="var(--acc)" stroke-width="2"/>`).join('')+
+   `<rect x="${-q*.45}" y="${-q*.45}" width="${q*.9}" height="${q*.9}" rx="2" fill="var(--acc)"/></g>`;
+  const wp=/WP (\d+)/.exec(L.status||''),alt=L.f[6];
+  s+=`<text x="${dx+q*1.9}" y="${dy-q*1.2}">${esc((wp?'WP '+wp[1]+' · ':'')+(alt!=null?alt.toFixed(0)+' m':''))}</text>`}
+ s+=`<text x="${px(250)}" y="${py(-20)}" text-anchor="end">N ↑ · cells 25 m</text>`;
+ for(const k of A.cells.values())s+=`<rect data-k="${k.c},${k.r}" x="${px(k.c*25)}" y="${py(k.r*25+25)}" width="${cs}" height="${cs}" fill="transparent"/>`;
+ svg.innerHTML=s;
+}
+function mapHover(ev){const t=ev.target.closest?.('[data-k]'),tip=$('maptip');if(!t||!A){tip.style.opacity=0;return}
+ const k=A.cells.get(t.dataset.k);if(!k)return;const b=$('mapbox').getBoundingClientRect(),r=t.getBoundingClientRect();
+ const act=k.kind==='ok'?'Healthy':k.kind==='dry'?'Water stress: irrigate':k.spr?'Pest suspected: sprayed':'Pest suspected: not sprayed';
+ tip.textContent=`${cellName(k.c,k.r)} · WP ${cellWp(k.c,k.r)+1} · NDVI ${fmt(k.v,2)} · soil ${fmt(k.soil,0)} % · canopy ${fmt(k.can,1)} °C · ${act} · ${k.cur?'this mission':'previous pass'}, ${tm(k.t)}`;
+ tip.style.left=Math.min(Math.max(r.left-b.left+r.width/2,130),b.width-130)+'px';tip.style.top=(r.top-b.top)+'px';tip.style.opacity=1}
+
+function renderOverview(){
+ A=analyze();const n=A.C.length,lab=A.cur?`Mission ${A.cur}`:'Latest pass',sp=A.pest.filter(k=>k.spr).length;const parts=[];
+ if(A.dry.length)parts.push(A.dry.length>1?`${A.dry.length} cells need water`:'1 cell needs water');
+ if(A.pest.length)parts.push(`${A.pest.length} pest cell${A.pest.length>1?'s':''}, ${sp} sprayed`);
+ $('finding').textContent=!n?`${lab}: waiting for the first waypoint`:parts.length?`${lab}: ${parts.join('; ')}`:n===1?`${lab}: first cell surveyed, healthy`:`${lab}: all ${n} surveyed cells healthy`;
+ const L=A.last;
+ $('phase').innerHTML=L?`<span><b>${esc(phaseOf(L.status))}</b></span><span>${n} of ${NWP} cells surveyed</span><span>Last reading ${esc(ago(+L.t))}</span>`:'';
+ $('laststat').textContent=L?`Latest status: ${L.status||'none'}`:'';
+ drawMap();
+ $('figs').innerHTML=FD.map((o,i)=>{const[v,p]=lastVal(i);const d=v!=null&&p!=null?v-p:null;const s=v!=null&&o.st?o.st(v):null;
+  return`<div class="fig"><div class="l">${o.l}</div><div class="v">${fmt(v,o.d)}<small>${o.u}</small></div>`+
+   `<div class="d">${d==null?'&nbsp;':Math.abs(d)<10**-o.d/2?'No change since last reading':(d>0?'▲ ':'▼ ')+Math.abs(d).toFixed(o.d)+' since last reading'}</div>`+
+   (s?`<div class="tag ${s[0]}"><i></i>${s[1]}</div>`:'')+`</div>`}).join('');
+ const li=(L,f)=>L.length?L.sort((a,b)=>cellWp(a.c,a.r)-cellWp(b.c,b.r)).map(f).join(''):'<li><span class="muted">None this mission</span></li>';
+ $('dry').innerHTML=li(A.dry,k=>`<li><span>${cellName(k.c,k.r)} · WP ${cellWp(k.c,k.r)+1}</span><span>NDVI ${fmt(k.v,2)} · soil ${fmt(k.soil,0)} %</span></li>`);
+ $('pest').innerHTML=li(A.pest,k=>`<li><span>${cellName(k.c,k.r)} · WP ${cellWp(k.c,k.r)+1}</span><span>NDVI ${fmt(k.v,2)} · ${k.spr?'sprayed':'not sprayed'}</span></li>`);
+ const al=alerts().slice(0,6);
+ $('alerts').innerHTML=al.length?al.map(a=>`<li><span class="tag ${a.cls}" style="margin:0"><i></i>${esc(a.name)}</span><span>${esc(tm(a.t))}</span></li>`).join(''):'<li><span class="muted">No alerts</span></li>';
+}
+
+/* ---------- ThingSpeak charts ---------- */
+function drawChart(box){
+ const i=+box.dataset.i,svg=box.querySelector('svg'),W=box.clientWidth-16;if(W<=0)return;
+ const H=W<380?150:180,o=FD[i],pts=S.entries.map(e=>({t:+e.t,v:e.f[i]})),vs=pts.filter(p=>p.v!=null);
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+ if(!vs.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No data yet</text>`;svg._h=null;return}
+ const P={l:40,r:10,t:12,b:24};let lo=o.lo,hi=o.hi;for(const p of vs){if(p.v<lo)lo=p.v;if(p.v>hi)hi=p.v}
+ const t0=pts[0].t,t1=Math.max(pts[pts.length-1].t,t0+1000),dg=hi-lo<=2?2:hi-lo<=20?1:0;
+ const X=t=>P.l+(t-t0)/(t1-t0)*(W-P.l-P.r),Y=v=>H-P.b-(v-lo)/(hi-lo)*(H-P.t-P.b);
+ let s='';
+ for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v).toFixed(1);s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" class="g"/><text x="${P.l-6}" y="${+y+4}" text-anchor="end">${+v.toFixed(dg)}</text>`}
+ const span=t1-t0,nx=W<380?2:3;for(let k=0;k<=nx;k++){const t=t0+span*k/nx;s+=`<text x="${X(t).toFixed(1)}" y="${H-6}" text-anchor="${k===0?'start':k===nx?'end':'middle'}">${new Date(t).toLocaleTimeString([],span<6e5?{hour:'2-digit',minute:'2-digit',second:'2-digit'}:{hour:'2-digit',minute:'2-digit'})}</text>`}
+ if(o.ref!=null){const y=Y(o.ref).toFixed(1);s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" class="ref"/><text x="${W-P.r}" y="${y-5}" text-anchor="end">${o.rl}</text>`}
+ let d='',pen=false;for(const p of pts){if(p.v==null){pen=false;continue}d+=(pen?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1);pen=true}
+ s+=`<path d="${d}" class="ln"/>`;
+ if(vs.length<=120)s+=vs.map(p=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.2" class="dt"/>`).join('');
+ s+=`<line class="xh" x1="-20" x2="-20" y1="${P.t}" y2="${H-P.b}"/><circle class="hd" r="5" cx="-20" cy="-20"/><rect width="${W}" height="${H}" fill="transparent"/>`;
+ svg.innerHTML=s;svg._h={vs,X,Y,o,W,H};
+}
+function chartHover(ev){const svg=ev.currentTarget,h=svg._h,tip=svg.parentNode.querySelector('.tip');if(!h)return;
+ const r=svg.getBoundingClientRect(),k=h.W/r.width,mx=(ev.clientX-r.left)*k;let b=h.vs[0],bd=1e9;
+ for(const p of h.vs){const dd=Math.abs(h.X(p.t)-mx);if(dd<bd){bd=dd;b=p}}
+ const x=h.X(b.t),y=h.Y(b.v);svg.querySelector('.xh').setAttribute('x1',x);svg.querySelector('.xh').setAttribute('x2',x);
+ const hd=svg.querySelector('.hd');hd.setAttribute('cx',x);hd.setAttribute('cy',y);
+ tip.textContent=`${(+b.v).toFixed(h.o.d)} ${h.o.u} · ${tm(b.t)}`;tip.style.left=Math.min(Math.max(x/k+8,70),r.width-60)+'px';tip.style.top=(y/k)+'px';tip.style.opacity=1}
+function chartLeave(ev){const svg=ev.currentTarget;svg.parentNode.querySelector('.tip').style.opacity=0;const h=svg.querySelector('.hd');if(h){h.setAttribute('cx',-20);svg.querySelector('.xh').setAttribute('x1',-20);svg.querySelector('.xh').setAttribute('x2',-20)}}
+
+$('ts-charts').innerHTML=FD.map((o,i)=>`<div class="card"><div class="tsh">Field ${i+1} Chart</div><div class="tst" id="tst${i}">${o.l}</div><div class="chart" data-i="${i}"><svg role="img" aria-label="Field ${i+1} chart"></svg><div class="tip"></div></div></div>`).join('');
+for(const svg of document.querySelectorAll('.chart svg')){svg.addEventListener('pointermove',chartHover);svg.addEventListener('pointerleave',chartLeave)}
+
+function renderTS(){
+ const m=S.meta||{},E=S.entries,L=E[E.length-1];
+ $('ts-name').textContent=m.name||'Drone crop survey';$('ts-id').textContent=m.id||'demo';
+ $('ts-created').textContent=m.created?new Date(m.created).toLocaleDateString():'–';
+ $('ts-last').textContent=L?ago(+L.t):'–';$('ts-count').textContent=m.lastId??E.length;
+ $('ts-link').innerHTML=S.mode!=='demo'&&m.id?`<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://thingspeak.com/channels/${encodeURIComponent(m.id)}">Open on thingspeak.com</a>`:'<span class="small muted">Demo channel: simulated readings</span>';
+ (m.names||FIELDS).forEach((n,i)=>{$('tst'+i).textContent=n});
+ for(const b of document.querySelectorAll('.chart'))drawChart(b);
+ const st=E.filter(e=>e.status).slice(-8).reverse();
+ $('ts-status').innerHTML=st.length?st.map(e=>`<li><span>${esc(e.status)}</span><span>${esc(tm(+e.t))}</span></li>`).join(''):'<li><span class="muted">No status updates</span></li>';
+}
+
+/* ---------- Blynk ---------- */
+function gauge(id,v,lo,hi,u,d){const svg=$(id),cx=70,cy=60,R=44;
+ const pt=a=>[cx+R*Math.cos(a*Math.PI/180),cy+R*Math.sin(a*Math.PI/180)];
+ const arc=(a,b)=>{const[x1,y1]=pt(a),[x2,y2]=pt(b);return`M${x1.toFixed(1)} ${y1.toFixed(1)}A${R} ${R} 0 ${b-a>180?1:0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`};
+ const fr=v==null?0:Math.min(1,Math.max(0,(v-lo)/(hi-lo)));
+ svg.innerHTML=`<path d="${arc(150,390)}" class="tr" fill="none" stroke-width="10" stroke-linecap="round"/>`+(fr>0?`<path d="${arc(150,150+240*Math.max(fr,.01))}" class="vl" fill="none" stroke-width="10" stroke-linecap="round"/>`:'')+
+  `<text x="70" y="66" text-anchor="middle" class="gv">${v==null?'–':(+v).toFixed(d)+u}</text><text x="${pt(150)[0].toFixed(0)}" y="98" text-anchor="middle" class="gm">${lo}</text><text x="${pt(390)[0].toFixed(0)}" y="98" text-anchor="middle" class="gm">${hi}</text>`}
+function renderBlynk(){
+ gauge('g0',lastVal(0)[0],0,1,'',2);gauge('g1',lastVal(5)[0],0,100,'%',0);gauge('g2',lastVal(1)[0],0,60,'%',0);
+ const can=S.mode==='demo'||(S.mode==='live'&&!!S.cfg.bt);
+ for(const[n,on,off]of[['mission','Flying','Recalled: stays on the pad'],['sprayer','On','Off']]){const b=$('sw-'+n);b.setAttribute('aria-checked',S.ctl[n]);b.disabled=!can;$('sw-'+n+'-l').textContent=S.ctl[n]?on:off}
+ const L=S.entries[S.entries.length-1],fresh=S.mode==='demo'||(L&&Date.now()-L.t<90000);
+ const ob=$('bk-on');ob.className='online'+(fresh?'':' off');ob.lastElementChild.textContent=fresh?'Online':'Offline';
+ const ev=alerts().filter(a=>a.code).slice(0,4);
+ $('bk-ev').innerHTML=ev.length?ev.map(a=>`<li><code>${a.code}</code><small>${esc(tm(a.t))}</small><span>${esc(a.st)}</span></li>`).join(''):'<li><span>No events yet</span></li>';
+ $('bk-note').textContent=S.mode==='demo'?'Demo: these switches steer the simulated drone on this page.':S.mode==='snap'?'Snapshot: switches are off because this data is not live.':S.cfg.bt?(S.bkOk===false?"Couldn't read the switches from Blynk; check the token and server.":'Switches write to your Blynk device; the simulator picks them up on its next reading.'):'Use the Blynk app to flip the switches, or add your Blynk token under Connect.';
+}
+const host=()=>/^[a-z0-9.-]+$/i.test(S.cfg.bs||'')?S.cfg.bs:'blynk.cloud';
+async function blynkGet(pin){const r=await fetch(`https://${host()}/external/api/get?token=${encodeURIComponent(S.cfg.bt)}&${pin}`,{cache:'no-store'});if(!r.ok)throw new Error('Blynk '+r.status);return parseFloat((await r.text()).replace(/[\[\]"]/g,''))>=.5}
+async function blynkSet(pin,v){const r=await fetch(`https://${host()}/external/api/update?token=${encodeURIComponent(S.cfg.bt)}&${pin}=${v?1:0}`);if(!r.ok)throw new Error('Blynk '+r.status)}
+function toggle(n){const v=!S.ctl[n];S.ctl[n]=v;renderBlynk();
+ if(S.mode==='live'&&S.cfg.bt)blynkSet(n==='mission'?'V3':'V4',v).then(()=>{S.bkOk=true;renderBlynk()}).catch(()=>{S.ctl[n]=!v;S.bkOk=false;renderBlynk()})}
+$('sw-mission').addEventListener('click',()=>toggle('mission'));$('sw-sprayer').addEventListener('click',()=>toggle('sprayer'));
+
+/* ---------- log ---------- */
+function renderLog(){const E=S.entries,rows=E.slice(-60).reverse();
+ $('logcount').textContent=`Latest ${rows.length} of ${E.length} readings held on this page.`;
+ $('logt').innerHTML='<thead><tr><th>Time</th><th>Status</th><th>NDVI</th><th>Soil %</th><th>Battery %</th><th>Wind m/s</th></tr></thead><tbody>'+
+  rows.map(e=>`<tr><td>${esc(tm(+e.t))}</td><td>${esc(e.status)}</td><td class="n">${fmt(e.f[0],3)}</td><td class="n">${fmt(e.f[1],1)}</td><td class="n">${fmt(e.f[5],1)}</td><td class="n">${fmt(e.f[4],1)}</td></tr>`).join('')+'</tbody>'}
+$('copy').addEventListener('click',()=>{const q=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+ const csv=['time,'+(S.meta?.names||FIELDS).map(q).join(',')+',lat,lon,status'].concat(S.entries.map(e=>[new Date(e.t).toISOString(),...e.f.map(v=>v??''),e.lat??'',e.lon??'',q(e.status||'')].join(','))).join('\n');
+ navigator.clipboard.writeText(csv).then(()=>{$('copymsg').textContent=`Copied ${S.entries.length} rows`}).catch(()=>{$('copymsg').textContent='Copy was blocked by the browser'})});
+
+/* ---------- header and routing ---------- */
+function renderHead(){const m=$('mode'),L=S.entries[S.entries.length-1];
+ m.className='chip'+(S.mode==='live'?' live':'');
+ m.lastElementChild.textContent=S.mode==='live'?`Live · ThingSpeak channel ${S.meta?.id??S.cfg.ch} · ${L?'last entry '+ago(+L.t):'no entries yet'}`:S.mode==='snap'?`Snapshot · channel ${S.meta?.id??''} · last entry ${L?new Date(+L.t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–'}`:'Simulated demo data, sped up 5×';
+ $('err').hidden=!S.err;$('err').textContent=S.err}
+const VIEWS=['overview','thingspeak','blynk','log','connect'];
+function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:'overview'}
+function route(){const v=view();for(const x of VIEWS)$('v-'+x).hidden=x!==v;
+ for(const a of document.querySelectorAll('nav a'))a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');render()}
+function render(){renderHead();const v=view();if(v==='overview')renderOverview();if(v==='thingspeak')renderTS();if(v==='blynk')renderBlynk();if(v==='log')renderLog()}
+addEventListener('hashchange',route);
+
+/* ---------- data sources ---------- */
+function ingest(j){const ch=j.channel||{},num=v=>v==null||v===''||!Number.isFinite(+v)?null:+v;
+ S.meta={id:ch.id??'',name:ch.name||'Drone crop survey',names:FIELDS.map((n,i)=>ch['field'+(i+1)]||n),created:ch.created_at,lastId:ch.last_entry_id};
+ S.entries=(Array.isArray(j.feeds)?j.feeds:[]).map(fd=>({t:new Date(fd.created_at),f:[1,2,3,4,5,6,7,8].map(i=>num(fd['field'+i])),lat:num(fd.latitude),lon:num(fd.longitude),status:String(fd.status??'')})).filter(e=>!isNaN(e.t))}
+async function fetchLive(){const c=S.cfg;let u=`https://api.thingspeak.com/channels/${encodeURIComponent(c.ch)}/feeds.json?results=300&location=true&status=true`;
+ if(c.rk)u+=`&api_key=${encodeURIComponent(c.rk)}`;
+ const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(`ThingSpeak answered ${r.status}: check the channel ID.`);
+ const j=await r.json();if(!j||!j.channel)throw new Error('This channel is private: add its read API key under Connect.');
+ ingest(j);S.err='';
+ if(c.bt){try{S.ctl.mission=await blynkGet('V3');S.ctl.sprayer=await blynkGet('V4');S.bkOk=true}catch(e){S.bkOk=false}}}
+/* ThingSpeak unreachable on first load: use the saved snapshot next to this page, else demo data */
+async function fallback(e){clearInterval(S.timer);
+ if(e instanceof TypeError){try{const r=await fetch('snapshot.json',{cache:'no-store'});const j=r.ok?await r.json():null;
+  if(j&&Array.isArray(j.feeds)&&j.feeds.length){S.mode='snap';ingest(j);
+   S.err=`Pages on claude.ai can't contact ThingSpeak, so this shows a saved copy of channel ${S.meta.id}'s last ${S.entries.length} readings. The ThingSpeak tab links to the live channel.`;render();return}}catch(_){}}
+ const msg=(e instanceof TypeError?"Couldn't reach ThingSpeak. On claude.ai that's expected, because pages there can't contact other sites: open index.html from your computer. Elsewhere, check your internet connection.":e.message)+' Showing demo data meanwhile.';
+ demo();S.err=msg;render()}
+let sim=null;
+function demo(){clearInterval(S.timer);S.mode='demo';sim=new Sim(42);S.entries=[];const now=Date.now();
+ for(let i=0;i<90;i++){const e=sim.step(S.ctl.mission,S.ctl.sprayer);e.t=new Date(now-(89-i)*4000);S.entries.push(e)}
+ S.meta={id:'demo',name:'Drone crop survey (demo)',names:FIELDS,created:now-360000,lastId:null};
+ S.timer=setInterval(()=>{const e=sim.step(S.ctl.mission,S.ctl.sprayer);e.t=new Date();S.entries.push(e);if(S.entries.length>300)S.entries.shift();render()},4000);render()}
+function start(){clearInterval(S.timer);S.err='';
+ if(S.cfg.ch){S.mode='live';S.entries=[];S.meta=null;render();
+  const poll=()=>fetchLive().then(render).catch(e=>{if(!S.entries.length)fallback(e);else{S.err=e.message;render()}});
+  poll();S.timer=setInterval(poll,15000)}
+ else if(S.snap){S.mode='snap';ingest(S.snap);render()}
+ else demo()}
+
+/* ---------- connect form ---------- */
+$('c-ch').value=S.cfg.ch||'';$('c-rk').value=S.cfg.rk||'';$('c-bs').value=S.cfg.bs||'blynk.cloud';$('c-bt').value=S.cfg.bt||'';
+$('cf').addEventListener('submit',e=>{e.preventDefault();const ch=$('c-ch').value.trim();
+ if(!/^\d+$/.test(ch)){$('c-msg').textContent='Enter the numeric channel ID from your ThingSpeak channel page.';return}
+ S.cfg={ch,rk:$('c-rk').value.trim(),bs:$('c-bs').value.trim()||'blynk.cloud',bt:$('c-bt').value.trim()};store.set('dcm-cfg',S.cfg);
+ $('c-msg').textContent='Connecting…';start();location.hash='overview'});
+$('c-demo').addEventListener('click',()=>{S.cfg={...S.cfg,ch:''};store.set('dcm-cfg',S.cfg);S.snap=null;store.set('dcm-snap',null);$('c-msg').textContent='Showing demo data.';start()});
+$('c-load').addEventListener('click',()=>{let j;try{j=JSON.parse($('c-paste').value)}catch(e){$('p-msg').textContent="That isn't valid JSON. Copy the whole page from the feeds.json link.";return}
+ if(!j||!Array.isArray(j.feeds)){$('p-msg').textContent='No "feeds" list found in that JSON.';return}
+ S.snap=j;store.set('dcm-snap',j);S.cfg={...S.cfg,ch:''};store.set('dcm-cfg',S.cfg);$('p-msg').textContent=`Loaded ${j.feeds.length} readings.`;start();location.hash='overview'});
+
+/* ---------- boot ---------- */
+const mapRO=new ResizeObserver(()=>drawMap());mapRO.observe($('mapbox'));
+const chartRO=new ResizeObserver(es=>{for(const e of es)drawChart(e.target)});for(const b of document.querySelectorAll('.chart'))chartRO.observe(b);
+$('map').addEventListener('pointermove',mapHover);$('map').addEventListener('pointerleave',()=>{$('maptip').style.opacity=0});
+route();start();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
