@@ -4,110 +4,154 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drone crop monitoring</title>
-<meta name="claude:search" content="A dashboard for a crop-survey drone that logs readings to ThingSpeak and takes commands from Blynk. It shows a field map coloured by NDVI along the drone's lawnmower flight path, eight ThingSpeak-style field charts, a Blynk-style phone panel with gauges and switches, and a flight log. Also called a UAV precision agriculture monitor or IoT cloud dashboard.">
+<meta name="claude:search" content="A dashboard for a crop-survey drone that logs readings to ThingSpeak and takes commands from Blynk. It shows a field map coloured by NDVI, soil moisture, or canopy temperature along the drone's lawnmower flight path, eight ThingSpeak-style field charts, a Blynk-style phone panel with gauges and switches, and a flight log. Also called a UAV precision agriculture monitor or IoT cloud dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#0b1611);--ink:light-dark(#14211a,#e4ede6);--mut:light-dark(#56665d,#9db0a4);
---line:light-dark(#dde4de,#22342a);--card:light-dark(#ffffff,#111f18);--alt:light-dark(#f2f3f0,#0e1a14);
---fd:light-dark(#123f2e,#0b2a1f);--fd2:light-dark(#1b5440,#143d2d);--on:#eef5ef;--on2:#b8cdbf;--acc:#ffd84d;
---tsr:light-dark(#d62020,#ff6b61);--bk:#1fb57f;--good:#0aac23;--warn:#fbb315;--crit:#dc3c3d}
+--bg:light-dark(#f8faf8,#0a140f);--ink:light-dark(#14211a,#e5efe8);--mut:light-dark(#54655c,#9ab0a2);
+--line:light-dark(#d9e2db,#203328);--card:light-dark(#ffffff,#101e17);--alt:light-dark(#eff3f0,#0d1813);
+--fd:light-dark(#103b2b,#0a261c);--fd2:light-dark(#184e3a,#123829);--fdcard:light-dark(rgba(255,255,255,.08),rgba(255,255,255,.05));
+--fdline:rgba(255,255,255,.14);--on:#eef6f0;--on2:#b8cebf;--acc:#ffd84d;
+--tsr:light-dark(#d62020,#ff6b61);--bk:#1fb57f;--good:#19c363;--warn:#fbb315;--crit:#e54849}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
-.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.band{padding-block:clamp(24px,4vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}td code{overflow-wrap:normal;white-space:nowrap}
 a{color:inherit}
-header.band{background:var(--fd);color:var(--on);padding-bottom:0}
-.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
-h1{font:700 clamp(32px,5vw,48px)/1.05 Barlow,system-ui,sans-serif;margin:0 0 10px}
+header.band{background:linear-gradient(180deg,var(--fd2) 0%,var(--fd) 100%);color:var(--on);padding-bottom:0;border-bottom:1px solid rgba(255,255,255,.08)}
+.head{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
+.head-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font:700 clamp(30px,4.6vw,46px)/1.05 Barlow,system-ui,sans-serif;margin:0 0 10px;letter-spacing:-.01em}
 .sub{margin:0;color:var(--on2);max-width:64ch}
-.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1);font-size:14px;font-weight:500}
-.chip i{width:9px;height:9px;border-radius:50%;background:var(--acc);flex:none}
-.chip.live i{background:#3ddc84}
-.err{margin:12px 0 0;padding:10px 14px;border-radius:8px;background:rgba(0,0,0,.25);color:var(--on);font-size:15px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);font-size:14px;font-weight:500;backdrop-filter:blur(6px)}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--acc);flex:none;position:relative}
+.chip.live i{background:#3ddc84;box-shadow:0 0 0 0 rgba(61,220,132,.6);animation:pulseDot 2.2s infinite}
+@keyframes pulseDot{0%{box-shadow:0 0 0 0 rgba(61,220,132,.65)}70%{box-shadow:0 0 0 7px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
+.tbtn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px;border-radius:99px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:var(--on);font:600 13.5px Barlow,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
+.tbtn:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28)}
+.tbtn svg{width:15px;height:15px;flex:none}
+.err{margin:12px 0 0;padding:10px 14px;border-radius:8px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);color:var(--on);font-size:15px}
 nav.tabs{display:flex;gap:4px;margin-top:20px}
-nav a{flex:none;display:flex;align-items:center;color:var(--on2);text-decoration:none;padding:0 14px;min-height:46px;font-weight:600;border-bottom:3px solid transparent}
+nav a{flex:none;display:flex;align-items:center;color:var(--on2);text-decoration:none;padding:0 15px;min-height:46px;font-weight:600;border-bottom:3px solid transparent;transition:color .15s}
+nav a:hover{color:var(--on)}
 nav a[aria-current=page]{color:var(--on);border-bottom-color:var(--acc)}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-h2{font:600 clamp(22px,2.6vw,30px)/1.15 Barlow,system-ui,sans-serif;margin:0 0 10px}
-h3{font:600 18px/1.3 Barlow,system-ui,sans-serif;margin:0 0 8px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+nav a:focus-visible{outline-offset:-3px;border-radius:6px}
+h2{font:600 clamp(22px,2.6vw,30px)/1.15 Barlow,system-ui,sans-serif;margin:0 0 8px}
+h3{font:600 18px/1.3 Barlow,system-ui,sans-serif;margin:0 0 6px}
 .muted{color:var(--mut)}
 .small{font-size:14px}
 .field{background:var(--fd);color:var(--on)}
-.ov{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:28px}
-@media(max-width:880px){.ov{grid-template-columns:minmax(0,1fr)}}
-.phase{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--on2);font-size:15px;margin-bottom:10px}
-.phase b{color:var(--on);font-weight:600}
-.mapbox{position:relative}
+.ov{display:grid;grid-template-columns:minmax(0,1.56fr) minmax(0,1.14fr);gap:24px;align-items:start}
+@media(max-width:1020px){.ov{grid-template-columns:minmax(0,1fr)}}
+.mbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.phase{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--on2);font-size:14.5px}
+.pbadge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:rgba(255,216,77,.15);border:1px solid rgba(255,216,77,.35);color:var(--acc);font-weight:600;font-size:13.5px}
+.mprog{height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:0 0 14px}
+.mprog>div{height:100%;border-radius:99px;background:linear-gradient(90deg,#3ddc84,var(--acc));width:0;transition:width .6s cubic-bezier(.22,1,.36,1)}
+.layers{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:10px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.1)}
+.lbtn{border:0;background:transparent;color:var(--on2);font:600 13px Barlow,sans-serif;padding:5px 11px;border-radius:7px;cursor:pointer;transition:background .15s,color .15s}
+.lbtn:hover{color:var(--on)}
+.lbtn[aria-pressed=true]{background:rgba(255,255,255,.16);color:var(--on);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.mapbox{position:relative;background:rgba(0,0,0,.14);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px 10px 6px}
 #map{display:block;width:100%}
-#map text{fill:var(--on);font:600 13px Barlow,sans-serif;paint-order:stroke;stroke:var(--fd);stroke-width:4px;stroke-linejoin:round}
-.scale{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:12px;font-size:14px;color:var(--on2)}
-.scale div{height:10px;border-radius:5px;background:linear-gradient(90deg,#b5612a,#a3a69c 50%,#43c06b)}
-.stat{margin:10px 0 0;color:var(--on2);font-size:14px}
-.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.14);border-radius:10px;overflow:hidden;align-self:start}
-.fig{background:var(--fd);padding:14px 16px}
-.fig .l{font-size:14px;color:var(--on2)}
-.fig .v{font:600 34px/1.1 'Barlow Semi Condensed',Barlow,sans-serif;font-variant-numeric:tabular-nums}
-.fig .v small{font:500 16px Barlow,sans-serif;margin-left:4px;color:var(--on2)}
-.fig .d{font-size:13px;color:var(--on2)}
-.tag{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:600;margin-top:4px}
-.tag i{width:9px;height:9px;border-radius:50%;flex:none}
-.tag.good i{background:var(--good)}.tag.warn i{background:var(--warn)}.tag.crit i{background:var(--crit);border-radius:2px}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:28px}
-ul.list{list-style:none;margin:0;padding:0}
-ul.list li{padding:9px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
-ul.list li span:last-child{color:var(--mut);text-align:right;font-size:14px}
+#map text{fill:var(--on);font:600 12.5px Barlow,sans-serif;paint-order:stroke;stroke:var(--fd);stroke-width:3.5px;stroke-linejoin:round}
+#map text.ax{fill:var(--on2);font:600 11.5px Barlow,sans-serif;opacity:.85}
+#map .cell-r{transition:fill .35s ease,opacity .35s ease}
+#map .drone-glide{transition:transform 1.35s cubic-bezier(.22,1,.36,1)}
+#map .dping{animation:dronePing 2s cubic-bezier(0,0,.2,1) infinite;transform-box:fill-box;transform-origin:center}
+@keyframes dronePing{0%{transform:scale(.75);opacity:.85}100%{transform:scale(2.15);opacity:0}}
+.scale{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:11px;font-size:13.5px;color:var(--on2)}
+.scale div{height:10px;border-radius:5px;background:linear-gradient(90deg,#b5612a,#a3a69c 50%,#43c06b);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.stat{margin:9px 0 0;color:var(--on2);font-size:13.5px;font-family:ui-monospace,Consolas,monospace;background:rgba(0,0,0,.16);padding:7px 11px;border-radius:8px;border:1px solid rgba(255,255,255,.08)}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-self:start}
+@media(max-width:460px){.figs{grid-template-columns:minmax(0,1fr)}}
+.fig{background:var(--fdcard);border:1px solid var(--fdline);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;backdrop-filter:blur(4px);transition:border-color .2s}
+.fig:hover{border-color:rgba(255,255,255,.26)}
+.fig-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 6px}
+.fig .l{font-size:13.5px;font-weight:500;color:var(--on2)}
+.fig .v{font:600 31px/1.05 'Barlow Semi Condensed',Barlow,sans-serif;font-variant-numeric:tabular-nums;color:var(--on);margin-top:1px}
+.fig .v small{font:500 15px Barlow,sans-serif;margin-left:3px;color:var(--on2)}
+.spark{display:block;width:100%;height:22px;overflow:visible;margin-top:2px}
+.spark path.sl{fill:none;stroke:rgba(255,255,255,.68);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.spark path.sa{stroke:none;fill:rgba(255,255,255,.1)}
+.spark circle{fill:var(--acc)}
+.meter{height:5px;border-radius:99px;background:rgba(255,255,255,.13);overflow:hidden;margin-top:3px}
+.meter>div{height:100%;border-radius:99px;transition:width .5s ease}
+.fig .d{font-size:12.5px;color:var(--on2);margin-top:1px}
+.tag{display:inline-flex;gap:5px;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.08);white-space:nowrap}
+.tag i{width:7px;height:7px;border-radius:50%;flex:none}
+.tag.good{color:#8ef0b5;background:rgba(25,195,99,.16)}.tag.good i{background:var(--good)}
+.tag.warn{color:#ffe08a;background:rgba(251,179,21,.18)}.tag.warn i{background:var(--warn)}
+.tag.crit{color:#ffb3b4;background:rgba(229,72,73,.22)}.tag.crit i{background:var(--crit);border-radius:2px}
+.band .cols .tag.good{color:light-dark(#0b6e35,#8ef0b5);background:light-dark(rgba(25,195,99,.14),rgba(25,195,99,.18))}
+.band .cols .tag.warn{color:light-dark(#8a5800,#ffe08a);background:light-dark(rgba(251,179,21,.18),rgba(251,179,21,.18))}
+.band .cols .tag.crit{color:light-dark(#a31d1e,#ffb3b4);background:light-dark(rgba(229,72,73,.15),rgba(229,72,73,.22))}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:20px}
+.col-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+ul.list{list-style:none;margin:8px 0 0;padding:0}
+ul.list li{padding:9px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14.5px}
+ul.list li span:last-child{color:var(--mut);text-align:right;font-size:13.5px;font-variant-numeric:tabular-nums}
+.cbadge{display:inline-block;font:600 12.5px ui-monospace,Consolas,monospace;padding:1px 6px;border-radius:5px;background:var(--alt);border:1px solid var(--line);margin-right:4px}
 .ts{background:var(--alt)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:6px}
-.tshead{padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.tshead{padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center}
 @media(max-width:640px){.tshead{grid-template-columns:minmax(0,1fr)}}
 .tshead p{margin:2px 0;font-size:15px}
 .tsgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px;margin-top:16px}
-.tsh{padding:8px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;color:var(--mut)}
-.tst{text-align:center;font-weight:600;font-size:14px;margin:8px 0 0}
-.chart{position:relative;padding:0 8px 6px}
+.tsh{padding:9px 14px;border-bottom:1px solid var(--line);font-weight:600;font-size:13.5px;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
+.tsh b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:14px}
+.tst{text-align:center;font-weight:600;font-size:14.5px;margin:8px 0 0}
+.chart{position:relative;padding:0 8px 8px}
 .chart svg{display:block;width:100%}
 .chart svg text{fill:var(--mut);font:12px Barlow,sans-serif;paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
 .chart .g{stroke:var(--line)}.chart .ref{stroke:var(--mut);stroke-dasharray:4 4}
-.chart .ln{fill:none;stroke:var(--tsr);stroke-width:2;stroke-linejoin:round}
-.chart .dt{fill:var(--tsr)}.chart .xh{stroke:var(--mut)}.chart .hd{fill:var(--tsr);stroke:var(--card);stroke-width:2}
-.tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:6px 9px;border-radius:6px;opacity:0;transform:translate(-50%,calc(-100% - 10px));max-width:260px;z-index:2}
+.chart .ln{fill:none;stroke:var(--tsr);stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round}
+.chart .dt{fill:var(--tsr)}.chart .xh{stroke:var(--mut);stroke-dasharray:2 2}.chart .hd{fill:var(--tsr);stroke:var(--card);stroke-width:2}
+.chart .lp{fill:none;stroke:var(--tsr);stroke-width:1.8;animation:dronePing 2s infinite;transform-box:fill-box;transform-origin:center}
+.tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:6px 10px;border-radius:7px;opacity:0;transform:translate(-50%,calc(-100% - 10px));max-width:270px;z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.22);transition:opacity .12s}
 .mapbox .tip{background:#fff;color:#14211a}
 .bk{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:36px;align-items:start}
 @media(max-width:880px){.bk{grid-template-columns:minmax(0,1fr)}}
-.phone{background:#f3f4f6;color:#1d2330;border-radius:38px;padding:16px 14px 18px;border:10px solid #1d2330;max-width:380px;width:100%;margin:0 auto}
-.pbar{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 12px;font-weight:700;font-size:17px}
-.online{font-size:13px;font-weight:600;display:inline-flex;gap:6px;align-items:center;color:#13805a}
-.online i{width:8px;height:8px;border-radius:50%;background:#1fb57f}
-.online.off{color:#8a5a00}.online.off i{background:#fbb315}
+.phone{background:#f2f4f7;color:#1d2330;border-radius:40px;padding:12px 14px 18px;border:10px solid #1b222c;box-shadow:0 18px 40px rgba(0,0,0,.22),inset 0 0 0 1px rgba(255,255,255,.5);max-width:380px;width:100%;margin:0 auto}
+.pnotch{display:flex;justify-content:space-between;align-items:center;padding:0 8px 8px;font-size:11.5px;font-weight:600;color:#5b6472}
+.pnotch::before{content:"IoT · blr1"}
+.pnotch i{width:66px;height:15px;border-radius:99px;background:#1b222c;display:block}
+.pbar{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 10px;font-weight:700;font-size:17.5px}
+.pstrip{background:#e6f4ee;color:#0e5a3e;border-radius:10px;padding:7px 11px;margin:0 0 10px;font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.online{font-size:13px;font-weight:600;display:inline-flex;gap:6px;align-items:center;color:#0f7a55;background:#dff5ec;padding:3px 10px;border-radius:99px}
+.online i{width:8px;height:8px;border-radius:50%;background:#1fb57f;animation:pulseDot 2.2s infinite}
+.online.off{color:#8a5a00;background:#fdf0d5}.online.off i{background:#fbb315;animation:none}
 .pg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.w{background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 1px 2px rgba(0,0,0,.07)}
+.w{background:#fff;border-radius:15px;padding:11px 12px;box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid #e7eaef}
 .w.wide{grid-column:1/-1}
-.wl{font-size:13px;color:#5b6472;font-weight:600}
+.wl{font-size:12.5px;color:#5b6472;font-weight:600;letter-spacing:.01em}
 .gauge{display:block;width:100%}
-.gauge .tr{stroke:#e3e6ea}.gauge .vl{stroke:var(--bk)}
+.gauge .tr{stroke:#e6e9ef}.gauge .vl{stroke:var(--bk);transition:stroke-dasharray .4s ease}
 .gauge .gv{font:600 22px 'Barlow Semi Condensed',Barlow,sans-serif;fill:#1d2330}
-.gauge .gm{font:12px Barlow,sans-serif;fill:#6b7380}
+.gauge .gm{font:11.5px Barlow,sans-serif;fill:#6b7380}
 .sw{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0;border:0;background:none;cursor:pointer;font:600 14px Barlow,sans-serif;color:#1d2330;text-align:left}
-.sw .tr{flex:none;width:52px;height:30px;border-radius:99px;background:#c9ced6;position:relative;transition:background .15s}
-.sw .tr::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.sw .tr{flex:none;width:50px;height:28px;border-radius:99px;background:#c9ced6;position:relative;transition:background .18s}
+.sw .tr::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:left .18s}
 .sw[aria-checked=true] .tr{background:var(--bk)}.sw[aria-checked=true] .tr::after{left:25px}
 .sw:disabled{cursor:not-allowed;opacity:.55}
-.ev{list-style:none;margin:6px 0 0;padding:0;font-size:14px}
-.ev li{padding:6px 0;border-top:1px solid #eceef1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px}
-.ev code{font-size:13px;color:#13805a}
-.ev span{color:#5b6472;grid-column:1/-1}
-.pnote{font-size:13px;color:#5b6472;margin:10px 4px 0}
+.ev{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}
+.ev li{padding:7px 0;border-top:1px solid #eceef1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:baseline}
+.ev code{font-size:12.5px;color:#0f7a55;background:#e8f6f0;padding:1px 6px;border-radius:5px;font-weight:600}
+.ev small{color:#6b7380;text-align:right}
+.ev span{color:#4b5563;grid-column:1/-1;font-size:13px}
+.pnote{font-size:12.5px;color:#5b6472;margin:10px 4px 0}
 table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:600;color:var(--mut);font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:13.5px}
 td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.btn{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px Barlow,sans-serif;cursor:pointer}
+.btn{min-height:42px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
+.btn:hover{border-color:var(--mut)}
 .btn.pri{background:var(--fd);color:var(--on);border-color:var(--fd)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 form{display:grid;gap:6px;max-width:560px}
@@ -116,9 +160,9 @@ input,textarea{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;bord
 textarea{min-height:140px;font:14px/1.4 ui-monospace,Consolas,monospace}
 details{margin-top:28px;max-width:720px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
-.note{background:var(--alt);border-radius:8px;padding:12px 16px;margin:0 0 20px;max-width:720px}
+.note{background:var(--alt);border:1px solid var(--line);border-radius:10px;padding:13px 16px;margin:0 0 20px;max-width:720px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -130,7 +174,10 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
     <h1>Drone crop monitoring</h1>
     <p class="sub">A multispectral drone surveys a 250 × 125 m plot in 50 waypoints. Every reading is logged to ThingSpeak, and the Blynk app starts the mission and switches the sprayer.</p>
    </div>
-   <span id="mode" class="chip"><i></i><span>Starting…</span></span>
+   <div class="head-ctl">
+    <span id="mode" class="chip"><i></i><span>Starting…</span></span>
+    <button id="theme-btn" class="tbtn" type="button" aria-label="Switch colour theme"></button>
+   </div>
   </div>
   <p id="err" class="err" hidden></p>
   <nav class="tabs scroll" aria-label="Views">
@@ -145,9 +192,17 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
   <div class="wrap ov">
    <div>
     <h2 id="finding">Waiting for the first reading</h2>
-    <div class="phase" id="phase"></div>
-    <div class="mapbox" id="mapbox"><svg id="map" role="img" aria-label="Field map: cells coloured by NDVI, with the drone's flight path"></svg><div class="tip" id="maptip"></div></div>
-    <div class="scale"><span>Stressed 0.2</span><div></div><span>0.9 Healthy</span></div>
+    <div class="mbar">
+     <div class="phase" id="phase"></div>
+     <div class="layers" role="group" aria-label="Map layer">
+      <button type="button" class="lbtn" data-layer="ndvi" aria-pressed="true">NDVI</button>
+      <button type="button" class="lbtn" data-layer="soil" aria-pressed="false">Soil moisture</button>
+      <button type="button" class="lbtn" data-layer="can" aria-pressed="false">Canopy thermal</button>
+     </div>
+    </div>
+    <div class="mprog" aria-hidden="true"><div id="mprog-fill"></div></div>
+    <div class="mapbox" id="mapbox"><svg id="map" role="img" aria-label="Field map: cells coloured by selected sensor layer, with the drone's flight path"></svg><div class="tip" id="maptip"></div></div>
+    <div class="scale"><span id="scale-lo">Stressed 0.2</span><div id="scale-bar"></div><span id="scale-hi">0.9 Healthy</span></div>
     <p class="stat" id="laststat"></p>
    </div>
    <div class="figs" id="figs"></div>
@@ -155,9 +210,9 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
  </div>
  <div class="band">
   <div class="wrap cols">
-   <div><h3>Irrigate these cells</h3><p class="small muted">Low NDVI with dry soil: water stress, so spraying won't help.</p><ul class="list" id="dry"></ul></div>
-   <div><h3>Pest or disease cells</h3><p class="small muted">Low NDVI with moist soil: sprayed when the sprayer is on.</p><ul class="list" id="pest"></ul></div>
-   <div><h3>Alerts</h3><p class="small muted">From the status text each reading carries.</p><ul class="list" id="alerts"></ul></div>
+   <div class="col-card"><h3>Irrigate these cells</h3><p class="small muted" style="margin:0">Low NDVI with dry soil: water stress, so spraying won't help.</p><ul class="list" id="dry"></ul></div>
+   <div class="col-card"><h3>Pest or disease cells</h3><p class="small muted" style="margin:0">Low NDVI with moist soil: sprayed when the sprayer is on.</p><ul class="list" id="pest"></ul></div>
+   <div class="col-card"><h3>Alerts</h3><p class="small muted" style="margin:0">From the status text each reading carries.</p><ul class="list" id="alerts"></ul></div>
   </div>
  </div>
 </section>
@@ -174,8 +229,8 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
   </div>
   <div class="tsgrid" id="ts-charts"></div>
   <div class="card" style="margin-top:16px">
-   <div class="tsh">Status updates</div>
-   <ul class="list" id="ts-status" style="padding:0 14px 6px"></ul>
+   <div class="tsh"><span>Status updates</span><span class="small">Latest 8</span></div>
+   <ul class="list" id="ts-status" style="padding:0 14px 6px;margin:0"></ul>
   </div>
  </div>
 </section>
@@ -183,7 +238,9 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 <section id="v-blynk" class="band" hidden>
  <div class="wrap bk">
   <div class="phone">
+   <div class="pnotch"><i></i><span id="bk-clock">Live</span></div>
    <div class="pbar"><span>Survey drone</span><span class="online" id="bk-on"><i></i><span>Online</span></span></div>
+   <div class="pstrip"><span id="bk-phase">Mission –</span><span id="bk-wp">– / 50 WP</span></div>
    <div class="pg">
     <div class="w"><div class="wl">NDVI · V0</div><svg class="gauge" id="g0" viewBox="0 0 140 100"></svg></div>
     <div class="w"><div class="wl">Battery · V1</div><svg class="gauge" id="g1" viewBox="0 0 140 100"></svg></div>
@@ -232,7 +289,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
    <div class="row"><span class="small muted" id="copymsg"></span><button class="btn" id="copy" type="button">Copy as CSV</button></div>
   </div>
   <p class="small muted" id="logcount"></p>
-  <div class="scroll"><table class="stack" id="logt"></table></div>
+  <div class="card" style="padding:4px 12px"><div class="scroll"><table class="stack" id="logt"></table></div></div>
  </div>
 </section>
 
@@ -285,9 +342,9 @@ const FD=[
  {l:'Canopy temperature',u:'°C',d:1,lo:20,hi:40,st:v=>v>33?['warn','Heat stress']:['good','Normal']},
  {l:'Humidity',u:'%',d:0,lo:0,hi:100},
  {l:'Wind speed',u:'m/s',d:1,lo:0,hi:12,ref:8,rl:'8 m/s hold',st:v=>v>WIND?['crit','Holding']:v>6?['warn','Gusty']:['good','Calm']},
- {l:'Battery',u:'%',d:0,lo:0,hi:100,ref:25,rl:'25 % return home',st:v=>v<=RTH?['crit','Return home']:v<=40?['warn','Low']:['good','OK']},
+ {l:'Battery',u:'%',d:0,lo:0,hi:100,ref:25,rl:'25 % return home',meter:v=>v<=RTH?'var(--crit)':v<=40?'var(--warn)':'#3ddc84',st:v=>v<=RTH?['crit','Return home']:v<=40?['warn','Low']:['good','OK']},
  {l:'Altitude',u:'m',d:1,lo:0,hi:40},
- {l:'Spray tank',u:'%',d:0,lo:0,hi:100,st:v=>v<20?['warn','Refill']:['good','OK']}
+ {l:'Spray tank',u:'%',d:0,lo:0,hi:100,meter:v=>v<20?'var(--warn)':'#38bdf8',st:v=>v<20?['warn','Refill']:['good','OK']}
 ];
 
 /* ---------- demo simulator: a port of drone_sim.py ---------- */
@@ -325,24 +382,33 @@ class Sim{
   return{f:[rd(f.ndvi,3),rd(f.soil,1),rd(f.can,1),rd(this.hum,1),rd(this.wind,1),rd(this.bat,1),rd(this.alt,1),rd(this.tank,0)],lat,lon,status:st}}
 }
 
-/* ---------- state ---------- */
-const S={mode:'demo',entries:[],meta:null,ctl:{mission:true,sprayer:true},cfg:{},snap:null,timer:0,err:'',fetched:0,bkOk:null};
+/* ---------- state & theme ---------- */
+const S={mode:'demo',entries:[],meta:null,ctl:{mission:true,sprayer:true},cfg:{},snap:null,timer:0,err:'',fetched:0,bkOk:null,layer:'ndvi',dxy:null};
 const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-/* the channel this page opens on when the viewer hasn't chosen one */
 const HOME_CH='3623433';
 S.cfg=store.get('dcm-cfg')||{ch:HOME_CH};S.snap=store.get('dcm-snap');
+
+function curTheme(){return document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}
+function applyTheme(t){
+ if(t)document.documentElement.dataset.theme=t;
+ const dark=curTheme()==='dark';
+ $('theme-btn').innerHTML=dark
+  ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><span>Light</span>'
+  :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dark</span>';
+}
+applyTheme(store.get('dcm-theme'));
+$('theme-btn').addEventListener('click',()=>{const nxt=curTheme()==='dark'?'light':'dark';store.set('dcm-theme',nxt);applyTheme(nxt)});
 
 const pm=s=>{const m=/^M(\d+)/.exec(s||'');return m?+m[1]:0};
 const fmt=(v,d)=>v==null?'–':(+v).toFixed(d);
 const tm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+' s ago':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' day'+(Math.round(s/86400)>1?'s':'')+' ago'};
 const lastVal=i=>{let a=null,b=null;for(let k=S.entries.length-1;k>=0;k--){const v=S.entries[k].f[i];if(v!=null){if(a==null)a=v;else{b=v;break}}}return[a,b]};
+const recentVals=(i,n=18)=>{const out=[];for(let k=S.entries.length-1;k>=0&&out.length<n;k--){const v=S.entries[k].f[i];if(v!=null)out.push(v)}return out.reverse()};
 
 /* ---------- analysis ---------- */
 function analyze(){
  const E=S.entries,last=E[E.length-1],cur=last?pm(last.status):0,cells=new Map(),path=[];
- // the current mission is the trailing run of entries with the latest mission tag,
- // so a restarted simulator that reuses a number doesn't mix in an older run
  let from=E.length;while(from>0&&pm(E[from-1].status)===cur)from--;
  for(const[idx,e]of E.entries()){
   if(e.f[0]==null||e.lat==null||e.lon==null)continue;
@@ -365,99 +431,179 @@ function alerts(){const out=[],seen=new Set();let prev='';
   prev=key}
  return out.reverse()}
 
-/* ---------- colour ---------- */
-const STOPS=[[.2,[181,97,42]],[.55,[163,166,156]],[.9,[67,192,107]]];
-function ndviColor(v){if(v<=STOPS[0][0])return`rgb(${STOPS[0][1]})`;if(v>=STOPS[2][0])return`rgb(${STOPS[2][1]})`;
- const k=v<STOPS[1][0]?0:1,[a,ca]=STOPS[k],[b,cb]=STOPS[k+1],t=(v-a)/(b-a);return`rgb(${ca.map((x,i)=>Math.round(x+(cb[i]-x)*t))})`}
+/* ---------- multi-layer colour scales ---------- */
+const LAYERS={
+ ndvi:{
+  lo:'Stressed 0.2',hi:'0.9 Healthy',
+  grad:'linear-gradient(90deg,#b5612a,#a3a69c 50%,#43c06b)',
+  stops:[[.2,[181,97,42]],[.55,[163,166,156]],[.9,[67,192,107]]],
+  val:k=>k.v
+ },
+ soil:{
+  lo:'Dry 12 %',hi:'48 % Moist',
+  grad:'linear-gradient(90deg,#c96a2b,#d8b65c 36%,#2a9d8f 70%,#1f6feb)',
+  stops:[[12,[201,106,43]],[25,[216,182,92]],[37,[42,157,143]],[48,[31,111,235]]],
+  val:k=>k.soil
+ },
+ can:{
+  lo:'Cool 25 °C',hi:'35 °C Hot',
+  grad:'linear-gradient(90deg,#1d8a7a,#7ec488 38%,#f4b942 72%,#e04f3e)',
+  stops:[[25,[29,138,122]],[28.5,[126,196,136]],[32,[244,185,66]],[35,[224,79,62]]],
+  val:k=>k.can
+ }
+};
+function ramp(stops,v){
+ if(v==null||!Number.isFinite(v))return'rgba(255,255,255,.08)';
+ if(v<=stops[0][0])return`rgb(${stops[0][1]})`;
+ const n=stops.length-1;if(v>=stops[n][0])return`rgb(${stops[n][1]})`;
+ let k=0;while(k<n-1&&v>=stops[k+1][0])k++;
+ const[a,ca]=stops[k],[b,cb]=stops[k+1],t=(v-a)/(b-a);
+ return`rgb(${ca.map((x,i)=>Math.round(x+(cb[i]-x)*t))})`;
+}
+function cellColor(k){const L=LAYERS[S.layer]||LAYERS.ndvi;return ramp(L.stops,L.val(k))}
+function updateScaleBar(){
+ const L=LAYERS[S.layer]||LAYERS.ndvi;
+ $('scale-lo').textContent=L.lo;$('scale-hi').textContent=L.hi;$('scale-bar').style.background=L.grad;
+ for(const b of document.querySelectorAll('.lbtn'))b.setAttribute('aria-pressed',b.dataset.layer===S.layer);
+}
+for(const b of document.querySelectorAll('.lbtn'))b.addEventListener('click',()=>{S.layer=b.dataset.layer;updateScaleBar();drawMap(false)});
 
-/* ---------- overview ---------- */
+/* ---------- overview & animated map ---------- */
 let A=null;
-function drawMap(){
- const box=$('mapbox'),svg=$('map'),W=box.clientWidth;if(!W||!A)return;
- const X0=-30,X1=262,Y0=-30,Y1=154,sc=W/(X1-X0),H=Math.round((Y1-Y0)*sc);
+function sparkSvg(vals,lo,hi){
+ if(vals.length<2)return'';
+ let a=lo,b=hi;for(const v of vals){if(v<a)a=v;if(v>b)b=v}
+ const W=140,H=22,span=Math.max(b-a,1e-6);
+ const pts=vals.map((v,idx)=>[+(idx/(vals.length-1)*(W-4)+2).toFixed(1),+(H-3-(v-a)/span*(H-6)).toFixed(1)]);
+ const ln=pts.map((p,idx)=>(idx?'L':'M')+p[0]+' '+p[1]).join('');
+ const last=pts[pts.length-1];
+ return`<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="sa" d="${ln}L${pts[pts.length-1][0]} ${H}L${pts[0][0]} ${H}Z"/><path class="sl" d="${ln}"/></svg>`;
+}
+
+function drawMap(animate=true){
+ const box=$('mapbox'),svg=$('map'),W=box.clientWidth-20;if(W<=0||!A)return;
+ const X0=-30,X1=262,Y0=-30,Y1=166,sc=W/(X1-X0),H=Math.round((Y1-Y0)*sc);
  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
- const px=x=>((x-X0)*sc).toFixed(1),py=y=>((Y1-y)*sc).toFixed(1),cs=25*sc,g=Math.max(1,sc*.6);
- let s=`<rect x="${px(0)}" y="${py(125)}" width="${250*sc}" height="${125*sc}" rx="4" fill="var(--fd2)"/>`;
- for(let y=2.5;y<125;y+=5)s+=`<line x1="${px(0)}" x2="${px(250)}" y1="${py(y)}" y2="${py(y)}" stroke="rgba(255,255,255,.07)"/>`;
+ const px=x=>((x-X0)*sc).toFixed(1),py=y=>((Y1-y)*sc).toFixed(1),cs=25*sc,g=Math.max(1,sc*.58);
+ let s=`<rect x="${px(0)}" y="${py(125)}" width="${250*sc}" height="${125*sc}" rx="5" fill="var(--fd2)"/>`;
+ for(let y=2.5;y<125;y+=5)s+=`<line x1="${px(0)}" x2="${px(250)}" y1="${py(y)}" y2="${py(y)}" stroke="rgba(255,255,255,.06)"/>`;
+ // Column A..J and Row 1..5 coordinate labels
+ for(let c=0;c<10;c++)s+=`<text class="ax" x="${px(c*25+12.5)}" y="${py(128.5)}" text-anchor="middle">${'ABCDEFGHIJ'[c]}</text>`;
+ for(let r=0;r<5;r++)s+=`<text class="ax" x="${px(-6.5)}" y="${py(r*25+12.5)}" dy="4" text-anchor="middle">${r+1}</text>`;
  for(let r=0;r<5;r++)for(let c=0;c<10;c++){const k=A.cells.get(c+','+r);
-  s+=k?`<rect x="${px(c*25)}" y="${py(r*25+25)}" width="${cs}" height="${cs}" fill="${ndviColor(k.v)}" opacity="${k.cur?1:.4}" stroke="var(--fd)" stroke-width="${g*2}"/>`
+  s+=k?`<rect class="cell-r" x="${px(c*25)}" y="${py(r*25+25)}" width="${cs}" height="${cs}" fill="${cellColor(k)}" opacity="${k.cur?1:.38}" stroke="var(--fd)" stroke-width="${g*2}"/>`
       :`<rect x="${px(c*25)}" y="${py(r*25+25)}" width="${cs}" height="${cs}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/>`}
  const ctr=([c,r])=>`${px(c*25+12.5)},${py(r*25+12.5)}`;
- s+=`<polyline points="${Array.from({length:NWP},(_,i)=>ctr(wpCell(i))).join(' ')}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.5" stroke-dasharray="3 5"/>`;
- if(A.path.length>1)s+=`<polyline points="${A.path.map(ctr).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>`;
- for(const k of A.C)if(k.spr)s+=`<circle cx="${px(k.c*25+12.5)}" cy="${py(k.r*25+12.5)}" r="${cs*.2}" fill="none" stroke="#fff" stroke-width="2"/>`;
+ s+=`<polyline points="${Array.from({length:NWP},(_,i)=>ctr(wpCell(i))).join(' ')}" fill="none" stroke="rgba(255,255,255,.26)" stroke-width="1.5" stroke-dasharray="3 5"/>`;
+ if(A.path.length>1)s+=`<polyline points="${A.path.map(ctr).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+ // Sprayed rings & water-stress markers
+ for(const k of A.C){
+  const cx=px(k.c*25+12.5),cy=py(k.r*25+12.5);
+  if(k.spr)s+=`<circle cx="${cx}" cy="${cy}" r="${(cs*.22).toFixed(1)}" fill="rgba(255,255,255,.16)" stroke="#fff" stroke-width="2"/>`;
+  else if(k.kind==='dry')s+=`<circle cx="${cx}" cy="${cy}" r="${(cs*.17).toFixed(1)}" fill="none" stroke="#ffd84d" stroke-width="1.8" stroke-dasharray="2.5 2.5"/>`;
+ }
  const sp=A.pest.filter(k=>k.spr).length,labs=[];
  for(const[L,text]of[[A.dry,`Water stress: irrigate ${A.dry.length}`],[A.pest,`Pest patch: ${sp} of ${A.pest.length} sprayed`]]){if(!L.length)continue;
-  const cx=+px(L.reduce((a,k)=>a+k.c,0)/L.length*25+12.5),w=text.length*6.9,x=Math.min(Math.max(cx-w/2,4),W-4-w);
-  labs.push({cx,x,w,text,top:py(Math.max(...L.map(k=>k.r))*25+25),y:+py(131)})}
- if(labs.length===2&&labs[0].x+labs[0].w+8>labs[1].x&&labs[1].x+labs[1].w+8>labs[0].x)labs[1].y=+py(142);
- for(const b of labs)s+=`<line x1="${b.cx}" x2="${b.cx}" y1="${b.y-2}" y2="${b.top}" stroke="var(--on)" stroke-width="1.5"/><text x="${b.x}" y="${b.y}" dy="-5">${esc(b.text)}</text>`;
- const[hx,hy]=PLOT.home,hr=Math.max(9,sc*6);s+=`<circle cx="${px(hx)}" cy="${py(hy)}" r="${hr}" fill="none" stroke="var(--on2)" stroke-width="2"/><text x="${px(hx)}" y="${py(hy)}" dy="5" text-anchor="middle">H</text>`;
- s+=`<text x="${+px(hx)+hr+6}" y="${py(hy)}" dy="5">Take-off pad</text>`;
- const L=A.last;if(L&&L.lat!=null){const[x,y]=toXY(L.lat,L.lon),dx=+px(x),dy=+py(y),q=Math.max(6,sc*3.2);
-  s+=`<g transform="translate(${dx},${dy})"><line x1="${-q}" y1="${-q}" x2="${q}" y2="${q}" stroke="var(--acc)" stroke-width="2.5"/><line x1="${q}" y1="${-q}" x2="${-q}" y2="${q}" stroke="var(--acc)" stroke-width="2.5"/>`+
-   [[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>`<circle cx="${a}" cy="${b}" r="${q*.62}" fill="rgba(18,63,46,.6)" stroke="var(--acc)" stroke-width="2"/>`).join('')+
-   `<rect x="${-q*.45}" y="${-q*.45}" width="${q*.9}" height="${q*.9}" rx="2" fill="var(--acc)"/></g>`;
+  const cx=+px(L.reduce((a,k)=>a+k.c,0)/L.length*25+12.5),w=text.length*6.8,x=Math.min(Math.max(cx-w/2,4),W-4-w);
+  labs.push({cx,x,w,text,top:py(Math.max(...L.map(k=>k.r))*25+25),y:+py(143)})}
+ if(labs.length===2&&labs[0].x+labs[0].w+8>labs[1].x&&labs[1].x+labs[1].w+8>labs[0].x)labs[1].y=+py(155);
+ for(const b of labs)s+=`<line x1="${b.cx}" x2="${b.cx}" y1="${b.y-2}" y2="${b.top}" stroke="var(--on)" stroke-width="1.5" opacity=".85"/><text x="${b.x}" y="${b.y}" dy="-5">${esc(b.text)}</text>`;
+ const[hx,hy]=PLOT.home,hr=Math.max(9,sc*5.8);s+=`<circle cx="${px(hx)}" cy="${py(hy)}" r="${hr}" fill="rgba(255,255,255,.06)" stroke="var(--on2)" stroke-width="2"/><text x="${px(hx)}" y="${py(hy)}" dy="4.5" text-anchor="middle">H</text>`;
+ s+=`<text x="${+px(hx)+hr+6}" y="${py(hy)}" dy="4.5">Take-off pad</text>`;
+ const L=A.last;
+ let targetPx=null,startPx=null;
+ if(L&&L.lat!=null){
+  const[x,y]=toXY(L.lat,L.lon),dx=+px(x),dy=+py(y),q=Math.max(6,sc*3.2),air=(L.f[6]??0)>1;
+  targetPx=[dx,dy];
+  if(animate&&S.dxy&&(Math.hypot(S.dxy[0]-x,S.dxy[1]-y)>0.3))startPx=[+px(S.dxy[0]),+px(S.dxy[1])];
+  else startPx=[dx,dy];
+  S.dxy=[x,y];
   const wp=/WP (\d+)/.exec(L.status||''),alt=L.f[6];
-  s+=`<text x="${dx+q*1.9}" y="${dy-q*1.2}">${esc((wp?'WP '+wp[1]+' · ':'')+(alt!=null?alt.toFixed(0)+' m':''))}</text>`}
- s+=`<text x="${px(250)}" y="${py(-20)}" text-anchor="end">N ↑ · cells 25 m</text>`;
- for(const k of A.cells.values())s+=`<rect data-k="${k.c},${k.r}" x="${px(k.c*25)}" y="${py(k.r*25+25)}" width="${cs}" height="${cs}" fill="transparent"/>`;
+  const lbl=(wp?'WP '+wp[1]+' · ':'')+(alt!=null?alt.toFixed(0)+' m':'');
+  const lx=x>210?-q*1.9:q*1.9,anch=x>210?'end':'start';
+  s+=`<g id="drone-g" class="${animate?'drone-glide':''}" style="transform:translate(${startPx[0]}px,${startPx[1]}px)">`+
+   (air?`<circle class="dping" cx="0" cy="0" r="${(q*1.35).toFixed(1)}" fill="none" stroke="var(--acc)" stroke-width="1.6"/>`:'')+
+   `<line x1="${-q}" y1="${-q}" x2="${q}" y2="${q}" stroke="var(--acc)" stroke-width="2.5"/><line x1="${q}" y1="${-q}" x2="${-q}" y2="${q}" stroke="var(--acc)" stroke-width="2.5"/>`+
+   [[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>`<circle cx="${a}" cy="${b}" r="${(q*.64).toFixed(1)}" fill="rgba(16,59,43,.8)" stroke="var(--acc)" stroke-width="2"/>`).join('')+
+   `<rect x="${(-q*.46).toFixed(1)}" y="${(-q*.46).toFixed(1)}" width="${(q*.92).toFixed(1)}" height="${(q*.92).toFixed(1)}" rx="2" fill="var(--acc)"/>`+
+   `<text x="${lx.toFixed(1)}" y="${(-q*1.25).toFixed(1)}" text-anchor="${anch}">${esc(lbl)}</text></g>`;
+ }
+ s+=`<text class="ax" x="${px(250)}" y="${py(-17)}" text-anchor="end">N ↑ · cells 25 m</text>`;
+ for(const k of A.cells.values())s+=`<rect data-k="${k.c},${k.r}" x="${px(k.c*25)}" y="${py(k.r*25+25)}" width="${cs}" height="${cs}" fill="transparent" style="cursor:crosshair"/>`;
  svg.innerHTML=s;
+ if(targetPx&&startPx&&(startPx[0]!==targetPx[0]||startPx[1]!==targetPx[1])){
+  const dg=$('drone-g');
+  if(dg){dg.getBoundingClientRect();requestAnimationFrame(()=>{dg.style.transform=`translate(${targetPx[0]}px,${targetPx[1]}px)`})}
+ }
 }
 function mapHover(ev){const t=ev.target.closest?.('[data-k]'),tip=$('maptip');if(!t||!A){tip.style.opacity=0;return}
  const k=A.cells.get(t.dataset.k);if(!k)return;const b=$('mapbox').getBoundingClientRect(),r=t.getBoundingClientRect();
  const act=k.kind==='ok'?'Healthy':k.kind==='dry'?'Water stress: irrigate':k.spr?'Pest suspected: sprayed':'Pest suspected: not sprayed';
  tip.textContent=`${cellName(k.c,k.r)} · WP ${cellWp(k.c,k.r)+1} · NDVI ${fmt(k.v,2)} · soil ${fmt(k.soil,0)} % · canopy ${fmt(k.can,1)} °C · ${act} · ${k.cur?'this mission':'previous pass'}, ${tm(k.t)}`;
- tip.style.left=Math.min(Math.max(r.left-b.left+r.width/2,130),b.width-130)+'px';tip.style.top=(r.top-b.top)+'px';tip.style.opacity=1}
+ tip.style.left=Math.min(Math.max(r.left-b.left+r.width/2,135),b.width-135)+'px';tip.style.top=(r.top-b.top)+'px';tip.style.opacity=1}
 
 function renderOverview(){
  A=analyze();const n=A.C.length,lab=A.cur?`Mission ${A.cur}`:'Latest pass',sp=A.pest.filter(k=>k.spr).length;const parts=[];
  if(A.dry.length)parts.push(A.dry.length>1?`${A.dry.length} cells need water`:'1 cell needs water');
  if(A.pest.length)parts.push(`${A.pest.length} pest cell${A.pest.length>1?'s':''}, ${sp} sprayed`);
  $('finding').textContent=!n?`${lab}: waiting for the first waypoint`:parts.length?`${lab}: ${parts.join('; ')}`:n===1?`${lab}: first cell surveyed, healthy`:`${lab}: all ${n} surveyed cells healthy`;
- const L=A.last;
- $('phase').innerHTML=L?`<span><b>${esc(phaseOf(L.status))}</b></span><span>${n} of ${NWP} cells surveyed</span><span>Last reading ${esc(ago(+L.t))}</span>`:'';
+ const L=A.last,pct=Math.round(n/NWP*100);
+ $('phase').innerHTML=L?`<span class="pbadge">${esc(phaseOf(L.status))}</span><span><b>${n}</b> of ${NWP} cells (${pct}%)</span><span>Last reading <span id="age-ov">${esc(ago(+L.t))}</span></span>`:'';
+ $('mprog-fill').style.width=pct+'%';
  $('laststat').textContent=L?`Latest status: ${L.status||'none'}`:'';
- drawMap();
- $('figs').innerHTML=FD.map((o,i)=>{const[v,p]=lastVal(i);const d=v!=null&&p!=null?v-p:null;const s=v!=null&&o.st?o.st(v):null;
-  return`<div class="fig"><div class="l">${o.l}</div><div class="v">${fmt(v,o.d)}<small>${o.u}</small></div>`+
-   `<div class="d">${d==null?'&nbsp;':Math.abs(d)<10**-o.d/2?'No change since last reading':(d>0?'▲ ':'▼ ')+Math.abs(d).toFixed(o.d)+' since last reading'}</div>`+
-   (s?`<div class="tag ${s[0]}"><i></i>${s[1]}</div>`:'')+`</div>`}).join('');
+ updateScaleBar();
+ drawMap(true);
+ $('figs').innerHTML=FD.map((o,i)=>{const[v,p]=lastVal(i),vals=recentVals(i,18);const d=v!=null&&p!=null?v-p:null;const s=v!=null&&o.st?o.st(v):null;
+  const mbar=o.meter&&v!=null?`<div class="meter"><div style="width:${Math.min(100,Math.max(0,v))}%;background:${o.meter(v)}"></div></div>`:sparkSvg(vals,o.lo,o.hi);
+  return`<div class="fig"><div class="fig-top"><span class="l">${o.l}</span>`+(s?`<span class="tag ${s[0]}"><i></i>${s[1]}</span>`:'')+`</div>`+
+   `<div class="v">${fmt(v,o.d)}<small>${o.u}</small></div>${mbar}`+
+   `<div class="d">${d==null?'&nbsp;':Math.abs(d)<10**-o.d/2?'No change since last reading':(d>0?'▲ ':'▼ ')+Math.abs(d).toFixed(o.d)+' since last reading'}</div></div>`}).join('');
  const li=(L,f)=>L.length?L.sort((a,b)=>cellWp(a.c,a.r)-cellWp(b.c,b.r)).map(f).join(''):'<li><span class="muted">None this mission</span></li>';
- $('dry').innerHTML=li(A.dry,k=>`<li><span>${cellName(k.c,k.r)} · WP ${cellWp(k.c,k.r)+1}</span><span>NDVI ${fmt(k.v,2)} · soil ${fmt(k.soil,0)} %</span></li>`);
- $('pest').innerHTML=li(A.pest,k=>`<li><span>${cellName(k.c,k.r)} · WP ${cellWp(k.c,k.r)+1}</span><span>NDVI ${fmt(k.v,2)} · ${k.spr?'sprayed':'not sprayed'}</span></li>`);
+ $('dry').innerHTML=li(A.dry,k=>`<li><span><span class="cbadge">${cellName(k.c,k.r)}</span>WP ${cellWp(k.c,k.r)+1}</span><span>NDVI ${fmt(k.v,2)} · soil ${fmt(k.soil,0)} %</span></li>`);
+ $('pest').innerHTML=li(A.pest,k=>`<li><span><span class="cbadge">${cellName(k.c,k.r)}</span>WP ${cellWp(k.c,k.r)+1}</span><span>NDVI ${fmt(k.v,2)} · ${k.spr?'sprayed':'not sprayed'}</span></li>`);
  const al=alerts().slice(0,6);
- $('alerts').innerHTML=al.length?al.map(a=>`<li><span class="tag ${a.cls}" style="margin:0"><i></i>${esc(a.name)}</span><span>${esc(tm(a.t))}</span></li>`).join(''):'<li><span class="muted">No alerts</span></li>';
+ $('alerts').innerHTML=al.length?al.map(a=>`<li><span class="tag ${a.cls}"><i></i>${esc(a.name)}</span><span>${esc(tm(a.t))}</span></li>`).join(''):'<li><span class="muted">No alerts</span></li>';
 }
 
 /* ---------- ThingSpeak charts ---------- */
 function drawChart(box){
  const i=+box.dataset.i,svg=box.querySelector('svg'),W=box.clientWidth-16;if(W<=0)return;
- const H=W<380?150:180,o=FD[i],pts=S.entries.map(e=>({t:+e.t,v:e.f[i]})),vs=pts.filter(p=>p.v!=null);
+ const H=W<380?150:182,o=FD[i],pts=S.entries.map(e=>({t:+e.t,v:e.f[i]})),vs=pts.filter(p=>p.v!=null);
  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+ const curEl=$('tsv'+i);if(curEl)curEl.textContent=vs.length?`${(+vs[vs.length-1].v).toFixed(o.d)} ${o.u}`.trim():'–';
  if(!vs.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No data yet</text>`;svg._h=null;return}
- const P={l:40,r:10,t:12,b:24};let lo=o.lo,hi=o.hi;for(const p of vs){if(p.v<lo)lo=p.v;if(p.v>hi)hi=p.v}
+ const P={l:40,r:12,t:12,b:24};let lo=o.lo,hi=o.hi;for(const p of vs){if(p.v<lo)lo=p.v;if(p.v>hi)hi=p.v}
  const t0=pts[0].t,t1=Math.max(pts[pts.length-1].t,t0+1000),dg=hi-lo<=2?2:hi-lo<=20?1:0;
- const X=t=>P.l+(t-t0)/(t1-t0)*(W-P.l-P.r),Y=v=>H-P.b-(v-lo)/(hi-lo)*(H-P.t-P.b);
- let s='';
+ const X=t=>P.l+(t-t0)/(t1-t0)*(W-P.l-P.r),Y=v=>H-P.b-(v-lo)/(hi-lo)*(H-P.t-P.b),yBase=(H-P.b).toFixed(1);
+ let s=`<defs><linearGradient id="cg${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--tsr)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--tsr)" stop-opacity="0"/></linearGradient></defs>`;
  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v).toFixed(1);s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" class="g"/><text x="${P.l-6}" y="${+y+4}" text-anchor="end">${+v.toFixed(dg)}</text>`}
  const span=t1-t0,nx=W<380?2:3;for(let k=0;k<=nx;k++){const t=t0+span*k/nx;s+=`<text x="${X(t).toFixed(1)}" y="${H-6}" text-anchor="${k===0?'start':k===nx?'end':'middle'}">${new Date(t).toLocaleTimeString([],span<6e5?{hour:'2-digit',minute:'2-digit',second:'2-digit'}:{hour:'2-digit',minute:'2-digit'})}</text>`}
  if(o.ref!=null){const y=Y(o.ref).toFixed(1);s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" class="ref"/><text x="${W-P.r}" y="${y-5}" text-anchor="end">${o.rl}</text>`}
- let d='',pen=false;for(const p of pts){if(p.v==null){pen=false;continue}d+=(pen?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1);pen=true}
- s+=`<path d="${d}" class="ln"/>`;
+ let d='',area='',segStart=null,segEnd=null;
+ for(const p of pts){
+  if(p.v==null){if(segStart!=null){area+=`L${segEnd} ${yBase}L${segStart} ${yBase}Z`;segStart=null}continue}
+  const xp=X(p.t).toFixed(1),yp=Y(p.v).toFixed(1);
+  if(segStart==null){d+=`M${xp} ${yp}`;area+=`M${xp} ${yp}`;segStart=xp}
+  else{d+=`L${xp} ${yp}`;area+=`L${xp} ${yp}`}
+  segEnd=xp;
+ }
+ if(segStart!=null)area+=`L${segEnd} ${yBase}L${segStart} ${yBase}Z`;
+ s+=`<path d="${area}" fill="url(#cg${i})"/><path d="${d}" class="ln"/>`;
  if(vs.length<=120)s+=vs.map(p=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.2" class="dt"/>`).join('');
- s+=`<line class="xh" x1="-20" x2="-20" y1="${P.t}" y2="${H-P.b}"/><circle class="hd" r="5" cx="-20" cy="-20"/><rect width="${W}" height="${H}" fill="transparent"/>`;
- svg.innerHTML=s;svg._h={vs,X,Y,o,W,H};
+ const tipPt=vs[vs.length-1],tx=X(tipPt.t).toFixed(1),ty=Y(tipPt.v).toFixed(1);
+ s+=`<circle cx="${tx}" cy="${ty}" r="5" class="lp"/><circle cx="${tx}" cy="${ty}" r="3.4" class="hd"/>`;
+ s+=`<line class="xh" x1="-20" x2="-20" y1="${P.t}" y2="${H-P.b}"/><circle class="hd" id="chd${i}" r="5" cx="-20" cy="-20"/><rect width="${W}" height="${H}" fill="transparent"/>`;
+ svg.innerHTML=s;svg._h={vs,X,Y,o,W,H,i};
 }
 function chartHover(ev){const svg=ev.currentTarget,h=svg._h,tip=svg.parentNode.querySelector('.tip');if(!h)return;
  const r=svg.getBoundingClientRect(),k=h.W/r.width,mx=(ev.clientX-r.left)*k;let b=h.vs[0],bd=1e9;
  for(const p of h.vs){const dd=Math.abs(h.X(p.t)-mx);if(dd<bd){bd=dd;b=p}}
  const x=h.X(b.t),y=h.Y(b.v);svg.querySelector('.xh').setAttribute('x1',x);svg.querySelector('.xh').setAttribute('x2',x);
- const hd=svg.querySelector('.hd');hd.setAttribute('cx',x);hd.setAttribute('cy',y);
+ const hd=$('chd'+h.i);if(hd){hd.setAttribute('cx',x);hd.setAttribute('cy',y)}
  tip.textContent=`${(+b.v).toFixed(h.o.d)} ${h.o.u} · ${tm(b.t)}`;tip.style.left=Math.min(Math.max(x/k+8,70),r.width-60)+'px';tip.style.top=(y/k)+'px';tip.style.opacity=1}
-function chartLeave(ev){const svg=ev.currentTarget;svg.parentNode.querySelector('.tip').style.opacity=0;const h=svg.querySelector('.hd');if(h){h.setAttribute('cx',-20);svg.querySelector('.xh').setAttribute('x1',-20);svg.querySelector('.xh').setAttribute('x2',-20)}}
+function chartLeave(ev){const svg=ev.currentTarget,h=svg._h;svg.parentNode.querySelector('.tip').style.opacity=0;const hd=h&&$('chd'+h.i);if(hd){hd.setAttribute('cx',-20);svg.querySelector('.xh').setAttribute('x1',-20);svg.querySelector('.xh').setAttribute('x2',-20)}}
 
-$('ts-charts').innerHTML=FD.map((o,i)=>`<div class="card"><div class="tsh">Field ${i+1} Chart</div><div class="tst" id="tst${i}">${o.l}</div><div class="chart" data-i="${i}"><svg role="img" aria-label="Field ${i+1} chart"></svg><div class="tip"></div></div></div>`).join('');
+$('ts-charts').innerHTML=FD.map((o,i)=>`<div class="card"><div class="tsh"><span>Field ${i+1} Chart</span><b id="tsv${i}">–</b></div><div class="tst" id="tst${i}">${o.l}</div><div class="chart" data-i="${i}"><svg role="img" aria-label="Field ${i+1} chart"></svg><div class="tip"></div></div></div>`).join('');
 for(const svg of document.querySelectorAll('.chart svg')){svg.addEventListener('pointermove',chartHover);svg.addEventListener('pointerleave',chartLeave)}
 
 function renderTS(){
@@ -485,6 +631,10 @@ function renderBlynk(){
  for(const[n,on,off]of[['mission','Flying','Recalled: stays on the pad'],['sprayer','On','Off']]){const b=$('sw-'+n);b.setAttribute('aria-checked',S.ctl[n]);b.disabled=!can;$('sw-'+n+'-l').textContent=S.ctl[n]?on:off}
  const L=S.entries[S.entries.length-1],fresh=S.mode==='demo'||(L&&Date.now()-L.t<120000);
  const ob=$('bk-on');ob.className='online'+(fresh?'':' off');ob.lastElementChild.textContent=fresh?'Online':'Offline';
+ $('bk-clock').textContent=L?tm(+L.t):'–';
+ const mNum=L?pm(L.status):0,wpMatch=L&&/WP (\d+)/.exec(L.status||'');
+ $('bk-phase').textContent=L?`${mNum?'Mission '+mNum+' · ':''}${phaseOf(L.status)}`:'Waiting';
+ $('bk-wp').textContent=wpMatch?`WP ${wpMatch[1]} / ${NWP}`:(L?'Pad':'– / 50');
  const ev=alerts().filter(a=>a.code).slice(0,4);
  $('bk-ev').innerHTML=ev.length?ev.map(a=>`<li><code>${a.code}</code><small>${esc(tm(a.t))}</small><span>${esc(a.st)}</span></li>`).join(''):'<li><span>No events yet</span></li>';
  $('bk-note').textContent=S.mode==='demo'?'Demo: these switches steer the simulated drone on this page.':S.mode==='snap'?'Snapshot: switches are off because this data is not live.':S.cfg.bt?(S.bkOk===false?"Couldn't read the switches from Blynk; check the token and server.":'Switches write to your Blynk device; the simulator picks them up on its next reading.'):'Use the Blynk app to flip the switches, or add your Blynk token under Connect.';
@@ -505,11 +655,18 @@ $('copy').addEventListener('click',()=>{const q=v=>/[",\n]/.test(v)?'"'+v.replac
  const csv=['time,'+(S.meta?.names||FIELDS).map(q).join(',')+',lat,lon,status'].concat(S.entries.map(e=>[new Date(e.t).toISOString(),...e.f.map(v=>v??''),e.lat??'',e.lon??'',q(e.status||'')].join(','))).join('\n');
  navigator.clipboard.writeText(csv).then(()=>{$('copymsg').textContent=`Copied ${S.entries.length} rows`}).catch(()=>{$('copymsg').textContent='Copy was blocked by the browser'})});
 
-/* ---------- header and routing ---------- */
+/* ---------- header, live age ticker & routing ---------- */
 function renderHead(){const m=$('mode'),L=S.entries[S.entries.length-1];
  const stale=S.mode==='live'&&L&&Date.now()-L.t>600000;m.className='chip'+(S.mode==='live'&&!stale?' live':'');
  m.lastElementChild.textContent=stale?`Drone not flying · channel ${S.meta?.id??S.cfg.ch} · last reading ${ago(+L.t)}`:S.mode==='live'?`Live · ThingSpeak channel ${S.meta?.id??S.cfg.ch} · ${L?'last entry '+ago(+L.t):'no entries yet'}`:S.mode==='snap'?`Snapshot · channel ${S.meta?.id??''} · last entry ${L?new Date(+L.t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–'}`:'Simulated demo data, sped up 5×';
  $('err').hidden=!S.err;$('err').textContent=S.err}
+setInterval(()=>{
+ if(S.mode!=='live'||!S.entries.length)return;
+ const L=S.entries[S.entries.length-1],a=ago(+L.t);
+ renderHead();
+ const ov=$('age-ov');if(ov)ov.textContent=a;
+ const tsl=$('ts-last');if(tsl&&view()==='thingspeak')tsl.textContent=a;
+},1000);
 const VIEWS=['overview','thingspeak','blynk','log','connect'];
 function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:'overview'}
 function route(){const v=view();for(const x of VIEWS)$('v-'+x).hidden=x!==v;
@@ -538,11 +695,11 @@ async function fallback(e){clearInterval(S.timer);
  const msg=(e instanceof TypeError?"Couldn't reach ThingSpeak. On claude.ai that's expected, because pages there can't contact other sites: open index.html from your computer. Elsewhere, check your internet connection.":e.message)+' Showing demo data meanwhile.';
  demo();S.err=msg;render()}
 let sim=null;
-function demo(){clearInterval(S.timer);S.mode='demo';sim=new Sim(42);S.entries=[];const now=Date.now();
+function demo(){clearInterval(S.timer);S.mode='demo';S.dxy=null;sim=new Sim(42);S.entries=[];const now=Date.now();
  for(let i=0;i<90;i++){const e=sim.step(S.ctl.mission,S.ctl.sprayer);e.t=new Date(now-(89-i)*4000);S.entries.push(e)}
  S.meta={id:'demo',name:'Drone crop survey (demo)',names:FIELDS,created:now-360000,lastId:null};
  S.timer=setInterval(()=>{const e=sim.step(S.ctl.mission,S.ctl.sprayer);e.t=new Date();S.entries.push(e);if(S.entries.length>300)S.entries.shift();render()},4000);render()}
-function start(){clearInterval(S.timer);S.err='';
+function start(){clearInterval(S.timer);S.err='';S.dxy=null;
  if(S.cfg.ch){S.mode='live';S.entries=[];S.meta=null;render();
   const poll=()=>fetchLive().then(render).catch(e=>{if(!S.entries.length)fallback(e);else{S.err=e.message;render()}});
   poll();S.timer=setInterval(poll,15000)}
@@ -561,7 +718,7 @@ $('c-load').addEventListener('click',()=>{let j;try{j=JSON.parse($('c-paste').va
  S.snap=j;store.set('dcm-snap',j);S.cfg={...S.cfg,ch:''};store.set('dcm-cfg',S.cfg);$('p-msg').textContent=`Loaded ${j.feeds.length} readings.`;start();location.hash='overview'});
 
 /* ---------- boot ---------- */
-const mapRO=new ResizeObserver(()=>drawMap());mapRO.observe($('mapbox'));
+const mapRO=new ResizeObserver(()=>drawMap(false));mapRO.observe($('mapbox'));
 const chartRO=new ResizeObserver(es=>{for(const e of es)drawChart(e.target)});for(const b of document.querySelectorAll('.chart'))chartRO.observe(b);
 $('map').addEventListener('pointermove',mapHover);$('map').addEventListener('pointerleave',()=>{$('maptip').style.opacity=0});
 route();start();
