@@ -32,6 +32,11 @@ h1{font:700 clamp(30px,4.6vw,46px)/1.05 Barlow,system-ui,sans-serif;margin:0 0 1
 .chip i{width:9px;height:9px;border-radius:50%;background:var(--acc);flex:none;position:relative}
 .chip.live i{background:#3ddc84;box-shadow:0 0 0 0 rgba(61,220,132,.6);animation:pulseDot 2.2s infinite}
 @keyframes pulseDot{0%{box-shadow:0 0 0 0 rgba(61,220,132,.65)}70%{box-shadow:0 0 0 7px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
+.sync-chip{display:inline-flex;align-items:center;gap:10px;padding:5px 13px;border-radius:99px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.13);font-size:13px;font-variant-numeric:tabular-nums;color:var(--on2)}
+.sync-chip b{color:var(--on);font-weight:600}
+.sync-bar{width:48px;height:5px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;flex:none}
+.sync-bar>i{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#3ddc84,var(--acc))}
+.sync-chip.flash{border-color:rgba(61,220,132,.65);background:rgba(25,195,99,.2);color:#b7f7ce}
 .tbtn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px;border-radius:99px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:var(--on);font:600 13.5px Barlow,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
 .tbtn:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28)}
 .tbtn svg{width:15px;height:15px;flex:none}
@@ -52,8 +57,10 @@ h3{font:600 18px/1.3 Barlow,system-ui,sans-serif;margin:0 0 6px}
 .mbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:8px}
 .phase{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--on2);font-size:14.5px}
 .pbadge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:rgba(255,216,77,.15);border:1px solid rgba(255,216,77,.35);color:var(--acc);font-weight:600;font-size:13.5px}
-.mprog{height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:0 0 14px}
-.mprog>div{height:100%;border-radius:99px;background:linear-gradient(90deg,#3ddc84,var(--acc));width:0;transition:width .6s cubic-bezier(.22,1,.36,1)}
+.mprog{height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:0 0 14px;position:relative}
+.mprog>div{height:100%;border-radius:99px;background:linear-gradient(90deg,#3ddc84,var(--acc));width:0;transition:width .6s cubic-bezier(.22,1,.36,1);position:relative;overflow:hidden}
+.mprog.active>div::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-100%);animation:shimmer 2.2s infinite}
+@keyframes shimmer{100%{transform:translateX(100%)}}
 .layers{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:10px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.1)}
 .lbtn{border:0;background:transparent;color:var(--on2);font:600 13px Barlow,sans-serif;padding:5px 11px;border-radius:7px;cursor:pointer;transition:background .15s,color .15s}
 .lbtn:hover{color:var(--on)}
@@ -63,16 +70,29 @@ h3{font:600 18px/1.3 Barlow,system-ui,sans-serif;margin:0 0 6px}
 #map text{fill:var(--on);font:600 12.5px Barlow,sans-serif;paint-order:stroke;stroke:var(--fd);stroke-width:3.5px;stroke-linejoin:round}
 #map text.ax{fill:var(--on2);font:600 11.5px Barlow,sans-serif;opacity:.85}
 #map .cell-r{transition:fill .35s ease,opacity .35s ease}
-#map .drone-glide{transition:transform 1.35s cubic-bezier(.22,1,.36,1)}
+#map .plan-ln{animation:dashFlow 1.3s linear infinite}
+@keyframes dashFlow{from{stroke-dashoffset:16}to{stroke-dashoffset:0}}
 #map .dping{animation:dronePing 2s cubic-bezier(0,0,.2,1) infinite;transform-box:fill-box;transform-origin:center}
+#map .dscan{animation:spinCW 7s linear infinite;transform-box:fill-box;transform-origin:center}
+#map .prop-cw{animation:spinCW .32s linear infinite;transform-box:fill-box;transform-origin:center}
+#map .prop-ccw{animation:spinCCW .32s linear infinite;transform-box:fill-box;transform-origin:center}
+#map .dry-ring{animation:dryPulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes spinCW{to{transform:rotate(360deg)}}
+@keyframes spinCCW{to{transform:rotate(-360deg)}}
+@keyframes dryPulse{0%,100%{opacity:.65;transform:scale(.95)}50%{opacity:1;transform:scale(1.08)}}
 @keyframes dronePing{0%{transform:scale(.75);opacity:.85}100%{transform:scale(2.15);opacity:0}}
 .scale{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:11px;font-size:13.5px;color:var(--on2)}
 .scale div{height:10px;border-radius:5px;background:linear-gradient(90deg,#b5612a,#a3a69c 50%,#43c06b);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
-.stat{margin:9px 0 0;color:var(--on2);font-size:13.5px;font-family:ui-monospace,Consolas,monospace;background:rgba(0,0,0,.16);padding:7px 11px;border-radius:8px;border:1px solid rgba(255,255,255,.08)}
+.stat{margin:9px 0 0;color:var(--on2);font-size:13.5px;font-family:ui-monospace,Consolas,monospace;background:rgba(0,0,0,.16);padding:7px 11px;border-radius:8px;border:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:8px}
+.stat::before{content:"";width:7px;height:7px;border-radius:50%;background:#3ddc84;flex:none;animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
 .figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-self:start}
 @media(max-width:460px){.figs{grid-template-columns:minmax(0,1fr)}}
-.fig{background:var(--fdcard);border:1px solid var(--fdline);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;backdrop-filter:blur(4px);transition:border-color .2s}
+.fig{background:var(--fdcard);border:1px solid var(--fdline);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;backdrop-filter:blur(4px);transition:border-color .35s,background .35s}
 .fig:hover{border-color:rgba(255,255,255,.26)}
+.fig.pkt{animation:pktFlash 1.1s ease-out}
+@keyframes pktFlash{0%{border-color:rgba(61,220,132,.8);background:rgba(61,220,132,.16)}100%{border-color:var(--fdline);background:var(--fdcard)}}
+.wspin{display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-left:5px;opacity:.85;animation:spinCW 2s linear infinite}
 .fig-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 6px}
 .fig .l{font-size:13.5px;font-weight:500;color:var(--on2)}
 .fig .v{font:600 31px/1.05 'Barlow Semi Condensed',Barlow,sans-serif;font-variant-numeric:tabular-nums;color:var(--on);margin-top:1px}
@@ -176,6 +196,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
    </div>
    <div class="head-ctl">
     <span id="mode" class="chip"><i></i><span>Starting…</span></span>
+    <span id="sync-chip" class="sync-chip" title="Live telemetry clock and 20-second scan cycle"><b id="hud-clock">--:--:--</b><span class="sync-bar"><i id="sync-fill"></i></span><span id="sync-lbl">Syncing</span></span>
     <button id="theme-btn" class="tbtn" type="button" aria-label="Switch colour theme"></button>
    </div>
   </div>
@@ -200,7 +221,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
       <button type="button" class="lbtn" data-layer="can" aria-pressed="false">Canopy thermal</button>
      </div>
     </div>
-    <div class="mprog" aria-hidden="true"><div id="mprog-fill"></div></div>
+    <div class="mprog" id="mprog" aria-hidden="true"><div id="mprog-fill"></div></div>
     <div class="mapbox" id="mapbox"><svg id="map" role="img" aria-label="Field map: cells coloured by selected sensor layer, with the drone's flight path"></svg><div class="tip" id="maptip"></div></div>
     <div class="scale"><span id="scale-lo">Stressed 0.2</span><div id="scale-bar"></div><span id="scale-hi">0.9 Healthy</span></div>
     <p class="stat" id="laststat"></p>
@@ -383,7 +404,8 @@ class Sim{
 }
 
 /* ---------- state & theme ---------- */
-const S={mode:'demo',entries:[],meta:null,ctl:{mission:true,sprayer:true},cfg:{},snap:null,timer:0,err:'',fetched:0,bkOk:null,layer:'ndvi',dxy:null};
+const S={mode:'demo',entries:[],meta:null,ctl:{mission:true,sprayer:true},cfg:{},snap:null,timer:0,err:'',fetched:0,bkOk:null,layer:'ndvi',liveXY:null,flashAt:0,mapGeom:null,lastRaf:0};
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const HOME_CH='3623433';
 S.cfg=store.get('dcm-cfg')||{ch:HOME_CH};S.snap=store.get('dcm-snap');
@@ -480,9 +502,20 @@ function sparkSvg(vals,lo,hi){
  return`<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="sa" d="${ln}L${pts[pts.length-1][0]} ${H}L${pts[0][0]} ${H}Z"/><path class="sl" d="${ln}"/></svg>`;
 }
 
-function drawMap(animate=true){
+function flightLeg(L){
+ const[ax,ay]=toXY(L.lat,L.lon),st=L.status||'',air=(L.f[6]??0)>1,hold=/holding/.test(st);
+ let nx=ax,ny=ay;
+ const wm=/^M\d+ WP (\d+)\/\d+ /.exec(st);
+ if(wm){const w=+wm[1];if(w<NWP){const[nc,nr]=wpCell(w);nx=(nc+.5)*25;ny=(nr+.5)*25}}
+ else if(/climbing to /.test(st)){nx=12.5;ny=12.5}
+ else if(/survey done|returning home|recalled/.test(st)){[nx,ny]=PLOT.home}
+ return{ax,ay,nx,ny,air,hold};
+}
+
+function drawMap(){
  const box=$('mapbox'),svg=$('map'),W=box.clientWidth-20;if(W<=0||!A)return;
  const X0=-30,X1=262,Y0=-30,Y1=166,sc=W/(X1-X0),H=Math.round((Y1-Y0)*sc);
+ S.mapGeom={X0,Y1,sc,W};
  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
  const px=x=>((x-X0)*sc).toFixed(1),py=y=>((Y1-y)*sc).toFixed(1),cs=25*sc,g=Math.max(1,sc*.58);
  let s=`<rect x="${px(0)}" y="${py(125)}" width="${250*sc}" height="${125*sc}" rx="5" fill="var(--fd2)"/>`;
@@ -494,13 +527,13 @@ function drawMap(animate=true){
   s+=k?`<rect class="cell-r" x="${px(c*25)}" y="${py(r*25+25)}" width="${cs}" height="${cs}" fill="${cellColor(k)}" opacity="${k.cur?1:.38}" stroke="var(--fd)" stroke-width="${g*2}"/>`
       :`<rect x="${px(c*25)}" y="${py(r*25+25)}" width="${cs}" height="${cs}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/>`}
  const ctr=([c,r])=>`${px(c*25+12.5)},${py(r*25+12.5)}`;
- s+=`<polyline points="${Array.from({length:NWP},(_,i)=>ctr(wpCell(i))).join(' ')}" fill="none" stroke="rgba(255,255,255,.26)" stroke-width="1.5" stroke-dasharray="3 5"/>`;
+ s+=`<polyline class="plan-ln" points="${Array.from({length:NWP},(_,i)=>ctr(wpCell(i))).join(' ')}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.5" stroke-dasharray="3 5"/>`;
  if(A.path.length>1)s+=`<polyline points="${A.path.map(ctr).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
- // Sprayed rings & water-stress markers
+ // Sprayed rings & pulsing water-stress markers
  for(const k of A.C){
   const cx=px(k.c*25+12.5),cy=py(k.r*25+12.5);
   if(k.spr)s+=`<circle cx="${cx}" cy="${cy}" r="${(cs*.22).toFixed(1)}" fill="rgba(255,255,255,.16)" stroke="#fff" stroke-width="2"/>`;
-  else if(k.kind==='dry')s+=`<circle cx="${cx}" cy="${cy}" r="${(cs*.17).toFixed(1)}" fill="none" stroke="#ffd84d" stroke-width="1.8" stroke-dasharray="2.5 2.5"/>`;
+  else if(k.kind==='dry')s+=`<circle class="dry-ring" cx="${cx}" cy="${cy}" r="${(cs*.17).toFixed(1)}" fill="none" stroke="#ffd84d" stroke-width="1.8" stroke-dasharray="2.5 2.5"/>`;
  }
  const sp=A.pest.filter(k=>k.spr).length,labs=[];
  for(const[L,text]of[[A.dry,`Water stress: irrigate ${A.dry.length}`],[A.pest,`Pest patch: ${sp} of ${A.pest.length} sprayed`]]){if(!L.length)continue;
@@ -511,30 +544,27 @@ function drawMap(animate=true){
  const[hx,hy]=PLOT.home,hr=Math.max(9,sc*5.8);s+=`<circle cx="${px(hx)}" cy="${py(hy)}" r="${hr}" fill="rgba(255,255,255,.06)" stroke="var(--on2)" stroke-width="2"/><text x="${px(hx)}" y="${py(hy)}" dy="4.5" text-anchor="middle">H</text>`;
  s+=`<text x="${+px(hx)+hr+6}" y="${py(hy)}" dy="4.5">Take-off pad</text>`;
  const L=A.last;
- let targetPx=null,startPx=null;
  if(L&&L.lat!=null){
-  const[x,y]=toXY(L.lat,L.lon),dx=+px(x),dy=+py(y),q=Math.max(6,sc*3.2),air=(L.f[6]??0)>1;
-  targetPx=[dx,dy];
-  if(animate&&S.dxy&&(Math.hypot(S.dxy[0]-x,S.dxy[1]-y)>0.3))startPx=[+px(S.dxy[0]),+px(S.dxy[1])];
-  else startPx=[dx,dy];
-  S.dxy=[x,y];
+  const leg=flightLeg(L),q=Math.max(6,sc*3.2),pr=(q*.44).toFixed(1);
+  if(!S.liveXY)S.liveXY=[leg.ax,leg.ay];
+  const dx=+px(S.liveXY[0]),dy=+py(S.liveXY[1]);
+  if(leg.air&&A.path.length){
+   const[lc,lr]=A.path[A.path.length-1];
+   s+=`<line id="flown-tip" x1="${px(lc*25+12.5)}" y1="${py(lr*25+12.5)}" x2="${dx.toFixed(1)}" y2="${dy.toFixed(1)}" stroke="var(--acc)" stroke-width="2.6" stroke-linecap="round"/>`;
+  }
   const wp=/WP (\d+)/.exec(L.status||''),alt=L.f[6];
   const lbl=(wp?'WP '+wp[1]+' · ':'')+(alt!=null?alt.toFixed(0)+' m':'');
-  const lx=x>210?-q*1.9:q*1.9,anch=x>210?'end':'start';
-  s+=`<g id="drone-g" class="${animate?'drone-glide':''}" style="transform:translate(${startPx[0]}px,${startPx[1]}px)">`+
-   (air?`<circle class="dping" cx="0" cy="0" r="${(q*1.35).toFixed(1)}" fill="none" stroke="var(--acc)" stroke-width="1.6"/>`:'')+
+  const lx=S.liveXY[0]>210?-q*1.9:q*1.9,anch=S.liveXY[0]>210?'end':'start';
+  s+=`<g id="drone-g" style="transform:translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px)">`+
+   (leg.air?`<circle class="dscan" cx="0" cy="0" r="${(q*1.68).toFixed(1)}" fill="none" stroke="rgba(255,216,77,.42)" stroke-width="1.2" stroke-dasharray="3 3"/><circle class="dping" cx="0" cy="0" r="${(q*1.35).toFixed(1)}" fill="none" stroke="var(--acc)" stroke-width="1.6"/>`:'')+
    `<line x1="${-q}" y1="${-q}" x2="${q}" y2="${q}" stroke="var(--acc)" stroke-width="2.5"/><line x1="${q}" y1="${-q}" x2="${-q}" y2="${q}" stroke="var(--acc)" stroke-width="2.5"/>`+
-   [[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>`<circle cx="${a}" cy="${b}" r="${(q*.64).toFixed(1)}" fill="rgba(16,59,43,.8)" stroke="var(--acc)" stroke-width="2"/>`).join('')+
+   [[-q,-q,'cw'],[q,-q,'ccw'],[q,q,'cw'],[-q,q,'ccw']].map(([a,b,dir])=>`<g transform="translate(${a},${b})"><circle cx="0" cy="0" r="${(q*.64).toFixed(1)}" fill="rgba(16,59,43,.82)" stroke="var(--acc)" stroke-width="2"/>`+(leg.air?`<g class="prop-${dir}"><line x1="${-pr}" y1="0" x2="${pr}" y2="0" stroke="#fff" stroke-width="1.4" opacity=".88"/><line x1="0" y1="${-pr}" x2="0" y2="${pr}" stroke="#fff" stroke-width="1.4" opacity=".55"/></g>`:'')+`</g>`).join('')+
    `<rect x="${(-q*.46).toFixed(1)}" y="${(-q*.46).toFixed(1)}" width="${(q*.92).toFixed(1)}" height="${(q*.92).toFixed(1)}" rx="2" fill="var(--acc)"/>`+
-   `<text x="${lx.toFixed(1)}" y="${(-q*1.25).toFixed(1)}" text-anchor="${anch}">${esc(lbl)}</text></g>`;
+   `<text id="drone-lbl" data-q="${q.toFixed(2)}" x="${lx.toFixed(1)}" y="${(-q*1.25).toFixed(1)}" text-anchor="${anch}">${esc(lbl)}</text></g>`;
  }
  s+=`<text class="ax" x="${px(250)}" y="${py(-17)}" text-anchor="end">N ↑ · cells 25 m</text>`;
  for(const k of A.cells.values())s+=`<rect data-k="${k.c},${k.r}" x="${px(k.c*25)}" y="${py(k.r*25+25)}" width="${cs}" height="${cs}" fill="transparent" style="cursor:crosshair"/>`;
  svg.innerHTML=s;
- if(targetPx&&startPx&&(startPx[0]!==targetPx[0]||startPx[1]!==targetPx[1])){
-  const dg=$('drone-g');
-  if(dg){dg.getBoundingClientRect();requestAnimationFrame(()=>{dg.style.transform=`translate(${targetPx[0]}px,${targetPx[1]}px)`})}
- }
 }
 function mapHover(ev){const t=ev.target.closest?.('[data-k]'),tip=$('maptip');if(!t||!A){tip.style.opacity=0;return}
  const k=A.cells.get(t.dataset.k);if(!k)return;const b=$('mapbox').getBoundingClientRect(),r=t.getBoundingClientRect();
@@ -547,15 +577,18 @@ function renderOverview(){
  if(A.dry.length)parts.push(A.dry.length>1?`${A.dry.length} cells need water`:'1 cell needs water');
  if(A.pest.length)parts.push(`${A.pest.length} pest cell${A.pest.length>1?'s':''}, ${sp} sprayed`);
  $('finding').textContent=!n?`${lab}: waiting for the first waypoint`:parts.length?`${lab}: ${parts.join('; ')}`:n===1?`${lab}: first cell surveyed, healthy`:`${lab}: all ${n} surveyed cells healthy`;
- const L=A.last,pct=Math.round(n/NWP*100);
+ const L=A.last,pct=Math.round(n/NWP*100),air=L&&(L.f[6]??0)>1;
  $('phase').innerHTML=L?`<span class="pbadge">${esc(phaseOf(L.status))}</span><span><b>${n}</b> of ${NWP} cells (${pct}%)</span><span>Last reading <span id="age-ov">${esc(ago(+L.t))}</span></span>`:'';
  $('mprog-fill').style.width=pct+'%';
- $('laststat').textContent=L?`Latest status: ${L.status||'none'}`:'';
+ $('mprog').className='mprog'+(air?' active':'');
+ $('laststat').textContent=L?`LIVE STREAM · ${L.status||'none'}`:'';
  updateScaleBar();
- drawMap(true);
+ drawMap();
+ const justSynced=Date.now()-S.flashAt<1200;
  $('figs').innerHTML=FD.map((o,i)=>{const[v,p]=lastVal(i),vals=recentVals(i,18);const d=v!=null&&p!=null?v-p:null;const s=v!=null&&o.st?o.st(v):null;
   const mbar=o.meter&&v!=null?`<div class="meter"><div style="width:${Math.min(100,Math.max(0,v))}%;background:${o.meter(v)}"></div></div>`:sparkSvg(vals,o.lo,o.hi);
-  return`<div class="fig"><div class="fig-top"><span class="l">${o.l}</span>`+(s?`<span class="tag ${s[0]}"><i></i>${s[1]}</span>`:'')+`</div>`+
+  const wIcon=i===4&&v!=null?`<svg class="wspin" style="animation-duration:${(7/Math.max(1.2,v)).toFixed(2)}s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 9.8C12 6 15 4 17 5.5S15.5 11 12 10M14.2 12c3.8 0 5.8 3 4.3 5s-5.5-1.5-4.5-5M12 14.2c0 3.8-3 5.8-5 4.3s1.5-5.5 5-4.5M9.8 12C6 12 4 9 5.5 7s5.5 1.5 4.5 5"/></svg>`:'';
+  return`<div class="fig${justSynced?' pkt':''}"><div class="fig-top"><span class="l">${o.l}${wIcon}</span>`+(s?`<span class="tag ${s[0]}"><i></i>${s[1]}</span>`:'')+`</div>`+
    `<div class="v">${fmt(v,o.d)}<small>${o.u}</small></div>${mbar}`+
    `<div class="d">${d==null?'&nbsp;':Math.abs(d)<10**-o.d/2?'No change since last reading':(d>0?'▲ ':'▼ ')+Math.abs(d).toFixed(o.d)+' since last reading'}</div></div>`}).join('');
  const li=(L,f)=>L.length?L.sort((a,b)=>cellWp(a.c,a.r)-cellWp(b.c,b.r)).map(f).join(''):'<li><span class="muted">None this mission</span></li>';
@@ -655,18 +688,71 @@ $('copy').addEventListener('click',()=>{const q=v=>/[",\n]/.test(v)?'"'+v.replac
  const csv=['time,'+(S.meta?.names||FIELDS).map(q).join(',')+',lat,lon,status'].concat(S.entries.map(e=>[new Date(e.t).toISOString(),...e.f.map(v=>v??''),e.lat??'',e.lon??'',q(e.status||'')].join(','))).join('\n');
  navigator.clipboard.writeText(csv).then(()=>{$('copymsg').textContent=`Copied ${S.entries.length} rows`}).catch(()=>{$('copymsg').textContent='Copy was blocked by the browser'})});
 
-/* ---------- header, live age ticker & routing ---------- */
+/* ---------- header, 1s clock, 60fps continuous flight & routing ---------- */
 function renderHead(){const m=$('mode'),L=S.entries[S.entries.length-1];
  const stale=S.mode==='live'&&L&&Date.now()-L.t>600000;m.className='chip'+(S.mode==='live'&&!stale?' live':'');
  m.lastElementChild.textContent=stale?`Drone not flying · channel ${S.meta?.id??S.cfg.ch} · last reading ${ago(+L.t)}`:S.mode==='live'?`Live · ThingSpeak channel ${S.meta?.id??S.cfg.ch} · ${L?'last entry '+ago(+L.t):'no entries yet'}`:S.mode==='snap'?`Snapshot · channel ${S.meta?.id??''} · last entry ${L?new Date(+L.t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–'}`:'Simulated demo data, sped up 5×';
  $('err').hidden=!S.err;$('err').textContent=S.err}
-setInterval(()=>{
- if(S.mode!=='live'||!S.entries.length)return;
- const L=S.entries[S.entries.length-1],a=ago(+L.t);
- renderHead();
- const ov=$('age-ov');if(ov)ov.textContent=a;
- const tsl=$('ts-last');if(tsl&&view()==='thingspeak')tsl.textContent=a;
-},1000);
+
+function tickClock(){
+ const now=Date.now(),clk=tm(now);
+ const hc=$('hud-clock');if(hc)hc.textContent=clk;
+ const bc=$('bk-clock');if(bc&&(S.mode==='live'||S.mode==='demo'))bc.textContent=clk;
+ const L=S.entries[S.entries.length-1];
+ if(S.mode==='live'&&L){
+  const a=ago(+L.t);
+  renderHead();
+  const ov=$('age-ov');if(ov)ov.textContent=a;
+  const tsl=$('ts-last');if(tsl&&view()==='thingspeak')tsl.textContent=a;
+ }
+}
+setInterval(tickClock,1000);
+
+function animLoop(ts){
+ const now=Date.now(),dt=S.lastRaf?Math.min(100,ts-S.lastRaf):16;S.lastRaf=ts;
+ const L=S.entries[S.entries.length-1];
+ // Smooth 20s (or 4s demo) telemetry sync sweep bar in the header
+ const sc=$('sync-chip'),sf=$('sync-fill'),sl=$('sync-lbl');
+ if(sc&&sf&&sl){
+  if(S.mode==='snap'||!L){
+   sc.className='sync-chip';sf.style.width='0%';sl.textContent=S.mode==='snap'?'Snapshot':'Syncing…';
+  }else{
+   const cyc=S.mode==='demo'?4000:20000,el=Math.max(0,now-+L.t),stale=S.mode==='live'&&el>600000;
+   const flashed=now-S.flashAt<1600;
+   sc.className='sync-chip'+(flashed?' flash':'');
+   if(stale){sf.style.width='0%';sl.textContent='Idle'}
+   else if(flashed){sf.style.width='100%';sl.textContent=S.meta?.lastId?`#${S.meta.lastId} synced ✓`:'Synced ✓'}
+   else{
+    const pct=Math.min(100,(el/cyc)*100),rem=Math.max(0,Math.ceil((cyc-el)/1000));
+    sf.style.width=pct.toFixed(1)+'%';
+    sl.textContent=rem>0?`Next ~${rem}s`:'Receiving…';
+   }
+  }
+ }
+ // Smooth 60fps continuous drone flight & growing yellow flight trail
+ if(!reducedMotion()&&view()==='overview'&&A?.last?.lat!=null&&S.mapGeom){
+  const dg=$('drone-g');
+  if(dg){
+   const leg=flightLeg(A.last),cyc=S.mode==='demo'?4000:20000,el=Math.max(0,now-+A.last.t);
+   const active=S.mode==='demo'||(S.mode==='live'&&el<60000);
+   const u=active?Math.min(.88,el/cyc):0;
+   let wx=leg.ax+(leg.nx-leg.ax)*u,wy=leg.ay+(leg.ny-leg.ay)*u;
+   if(active&&leg.air){
+    const amp=leg.hold?1.45:.32;
+    wx+=Math.sin(now/390)*amp;wy+=Math.cos(now/480)*(amp*.85);
+   }
+   if(!S.liveXY)S.liveXY=[wx,wy];
+   const k=1-Math.exp(-dt/380);
+   S.liveXY[0]+=(wx-S.liveXY[0])*k;S.liveXY[1]+=(wy-S.liveXY[1])*k;
+   const{X0,Y1,sc:msc}=S.mapGeom,dx=(S.liveXY[0]-X0)*msc,dy=(Y1-S.liveXY[1])*msc;
+   dg.style.transform=`translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px)`;
+   const ft=$('flown-tip');if(ft){ft.setAttribute('x2',dx.toFixed(2));ft.setAttribute('y2',dy.toFixed(2))}
+   const dl=$('drone-lbl');if(dl){const q=+dl.dataset.q||10,rt=S.liveXY[0]>210;dl.setAttribute('x',(rt?-q*1.9:q*1.9).toFixed(1));dl.setAttribute('text-anchor',rt?'end':'start')}
+  }
+ }
+ requestAnimationFrame(animLoop);
+}
+
 const VIEWS=['overview','thingspeak','blynk','log','connect'];
 function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:'overview'}
 function route(){const v=view();for(const x of VIEWS)$('v-'+x).hidden=x!==v;
@@ -684,9 +770,12 @@ async function fetchLive(){const c=S.cfg;let u=`https://api.thingspeak.com/chann
  const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(`ThingSpeak answered ${r.status}: check the channel ID.`);
  const j=await r.json();if(!j||!j.channel)throw new Error('This channel is private: add its read API key under Connect.');
  const fds=Array.isArray(j.feeds)?j.feeds:[],newId=fds.length?+fds[fds.length-1].entry_id:+j.channel.last_entry_id,prevId=+S.meta?.lastId;
- if(S.meta&&String(j.channel.id)===String(S.meta.id)&&prevId>0&&newId>0&&newId<prevId&&prevId-newId<200){S.err='';return}
- ingest(j);S.err='';
- if(c.bt){try{S.ctl.mission=await blynkGet('V3');S.ctl.sprayer=await blynkGet('V4');S.bkOk=true}catch(e){S.bkOk=false}}}
+ if(S.meta&&String(j.channel.id)===String(S.meta.id)&&prevId>0&&newId>0&&newId<prevId&&prevId-newId<200){S.err='';return false}
+ const changed=!S.meta||newId!==prevId||fds.length!==S.entries.length;
+ if(changed)ingest(j);
+ S.err='';
+ if(c.bt){try{const m=await blynkGet('V3'),sp=await blynkGet('V4');const swChg=m!==S.ctl.mission||sp!==S.ctl.sprayer||S.bkOk!==true;S.ctl.mission=m;S.ctl.sprayer=sp;S.bkOk=true;if(swChg&&!changed&&view()==='blynk')renderBlynk()}catch(e){S.bkOk=false}}
+ return changed}
 /* ThingSpeak unreachable on first load: use the saved snapshot next to this page, else demo data */
 async function fallback(e){clearInterval(S.timer);
  if(e instanceof TypeError){try{const r=await fetch('snapshot.json',{cache:'no-store'});const j=r.ok?await r.json():null;
@@ -695,13 +784,13 @@ async function fallback(e){clearInterval(S.timer);
  const msg=(e instanceof TypeError?"Couldn't reach ThingSpeak. On claude.ai that's expected, because pages there can't contact other sites: open index.html from your computer. Elsewhere, check your internet connection.":e.message)+' Showing demo data meanwhile.';
  demo();S.err=msg;render()}
 let sim=null;
-function demo(){clearInterval(S.timer);S.mode='demo';S.dxy=null;sim=new Sim(42);S.entries=[];const now=Date.now();
+function demo(){clearInterval(S.timer);S.mode='demo';S.liveXY=null;sim=new Sim(42);S.entries=[];const now=Date.now();
  for(let i=0;i<90;i++){const e=sim.step(S.ctl.mission,S.ctl.sprayer);e.t=new Date(now-(89-i)*4000);S.entries.push(e)}
  S.meta={id:'demo',name:'Drone crop survey (demo)',names:FIELDS,created:now-360000,lastId:null};
- S.timer=setInterval(()=>{const e=sim.step(S.ctl.mission,S.ctl.sprayer);e.t=new Date();S.entries.push(e);if(S.entries.length>300)S.entries.shift();render()},4000);render()}
-function start(){clearInterval(S.timer);S.err='';S.dxy=null;
+ S.timer=setInterval(()=>{const e=sim.step(S.ctl.mission,S.ctl.sprayer);e.t=new Date();S.entries.push(e);if(S.entries.length>300)S.entries.shift();S.flashAt=Date.now();render()},4000);render()}
+function start(){clearInterval(S.timer);S.err='';S.liveXY=null;
  if(S.cfg.ch){S.mode='live';S.entries=[];S.meta=null;render();
-  const poll=()=>fetchLive().then(render).catch(e=>{if(!S.entries.length)fallback(e);else{S.err=e.message;render()}});
+  const poll=()=>{const had=S.entries.length>0;fetchLive().then(chg=>{if(chg){if(had)S.flashAt=Date.now();render()}else renderHead()}).catch(e=>{if(!S.entries.length)fallback(e);else{S.err=e.message;render()}})};
   poll();S.timer=setInterval(poll,15000)}
  else if(S.snap){S.mode='snap';ingest(S.snap);render()}
  else demo()}
@@ -718,10 +807,10 @@ $('c-load').addEventListener('click',()=>{let j;try{j=JSON.parse($('c-paste').va
  S.snap=j;store.set('dcm-snap',j);S.cfg={...S.cfg,ch:''};store.set('dcm-cfg',S.cfg);$('p-msg').textContent=`Loaded ${j.feeds.length} readings.`;start();location.hash='overview'});
 
 /* ---------- boot ---------- */
-const mapRO=new ResizeObserver(()=>drawMap(false));mapRO.observe($('mapbox'));
+const mapRO=new ResizeObserver(()=>drawMap());mapRO.observe($('mapbox'));
 const chartRO=new ResizeObserver(es=>{for(const e of es)drawChart(e.target)});for(const b of document.querySelectorAll('.chart'))chartRO.observe(b);
 $('map').addEventListener('pointermove',mapHover);$('map').addEventListener('pointerleave',()=>{$('maptip').style.opacity=0});
-route();start();
+tickClock();route();start();requestAnimationFrame(animLoop);
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
