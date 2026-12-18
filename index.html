@@ -490,7 +490,7 @@ function renderBlynk(){
  $('bk-note').textContent=S.mode==='demo'?'Demo: these switches steer the simulated drone on this page.':S.mode==='snap'?'Snapshot: switches are off because this data is not live.':S.cfg.bt?(S.bkOk===false?"Couldn't read the switches from Blynk; check the token and server.":'Switches write to your Blynk device; the simulator picks them up on its next reading.'):'Use the Blynk app to flip the switches, or add your Blynk token under Connect.';
 }
 const host=()=>/^[a-z0-9.-]+$/i.test(S.cfg.bs||'')?S.cfg.bs:'blynk.cloud';
-async function blynkGet(pin){const r=await fetch(`https://${host()}/external/api/get?token=${encodeURIComponent(S.cfg.bt)}&${pin}`,{cache:'no-store'});if(!r.ok)throw new Error('Blynk '+r.status);return parseFloat((await r.text()).replace(/[\[\]"]/g,''))>=.5}
+async function blynkGet(pin){const r=await fetch(`https://${host()}/external/api/get?token=${encodeURIComponent(S.cfg.bt)}&${pin}&_=${Date.now()}`,{cache:'no-store'});if(!r.ok)throw new Error('Blynk '+r.status);return parseFloat((await r.text()).replace(/[\[\]"]/g,''))>=.5}
 async function blynkSet(pin,v){const r=await fetch(`https://${host()}/external/api/update?token=${encodeURIComponent(S.cfg.bt)}&${pin}=${v?1:0}`);if(!r.ok)throw new Error('Blynk '+r.status)}
 function toggle(n){const v=!S.ctl[n];S.ctl[n]=v;renderBlynk();
  if(S.mode==='live'&&S.cfg.bt)blynkSet(n==='mission'?'V3':'V4',v).then(()=>{S.bkOk=true;renderBlynk()}).catch(()=>{S.ctl[n]=!v;S.bkOk=false;renderBlynk()})}
@@ -507,9 +507,8 @@ $('copy').addEventListener('click',()=>{const q=v=>/[",\n]/.test(v)?'"'+v.replac
 
 /* ---------- header and routing ---------- */
 function renderHead(){const m=$('mode'),L=S.entries[S.entries.length-1];
- m.className='chip'+(S.mode==='live'?' live':'');
  const stale=S.mode==='live'&&L&&Date.now()-L.t>600000;m.className='chip'+(S.mode==='live'&&!stale?' live':'');
-  m.lastElementChild.textContent=stale?`Drone not flying · channel ${S.meta?.id??S.cfg.ch} · last reading ${ago(+L.t)}`:S.mode==='live'?`Live · ThingSpeak channel ${S.meta?.id??S.cfg.ch} · ${L?'last entry '+ago(+L.t):'no entries yet'}`:S.mode==='snap'?`Snapshot · channel ${S.meta?.id??''} · last entry ${L?new Date(+L.t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–'}`:'Simulated demo data, sped up 5×';
+ m.lastElementChild.textContent=stale?`Drone not flying · channel ${S.meta?.id??S.cfg.ch} · last reading ${ago(+L.t)}`:S.mode==='live'?`Live · ThingSpeak channel ${S.meta?.id??S.cfg.ch} · ${L?'last entry '+ago(+L.t):'no entries yet'}`:S.mode==='snap'?`Snapshot · channel ${S.meta?.id??''} · last entry ${L?new Date(+L.t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–'}`:'Simulated demo data, sped up 5×';
  $('err').hidden=!S.err;$('err').textContent=S.err}
 const VIEWS=['overview','thingspeak','blynk','log','connect'];
 function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:'overview'}
@@ -519,13 +518,16 @@ function render(){renderHead();const v=view();if(v==='overview')renderOverview()
 addEventListener('hashchange',route);
 
 /* ---------- data sources ---------- */
-function ingest(j){const ch=j.channel||{},num=v=>v==null||v===''||!Number.isFinite(+v)?null:+v;
- S.meta={id:ch.id??'',name:ch.name||'Drone crop survey',names:FIELDS.map((n,i)=>ch['field'+(i+1)]||n),created:ch.created_at,lastId:ch.last_entry_id};
- S.entries=(Array.isArray(j.feeds)?j.feeds:[]).map(fd=>({t:new Date(fd.created_at),f:[1,2,3,4,5,6,7,8].map(i=>num(fd['field'+i])),lat:num(fd.latitude),lon:num(fd.longitude),status:String(fd.status??'')})).filter(e=>!isNaN(e.t))}
-async function fetchLive(){const c=S.cfg;let u=`https://api.thingspeak.com/channels/${encodeURIComponent(c.ch)}/feeds.json?results=300&location=true&status=true`;
+function ingest(j){const ch=j.channel||{},num=v=>v==null||v===''||!Number.isFinite(+v)?null:+v,fds=Array.isArray(j.feeds)?j.feeds:[];
+ const tipId=fds.length?num(fds[fds.length-1].entry_id):num(ch.last_entry_id);
+ S.meta={id:ch.id??'',name:ch.name||'Drone crop survey',names:FIELDS.map((n,i)=>ch['field'+(i+1)]||n),created:ch.created_at,lastId:tipId??ch.last_entry_id};
+ S.entries=fds.map(fd=>({t:new Date(fd.created_at),f:[1,2,3,4,5,6,7,8].map(i=>num(fd['field'+i])),lat:num(fd.latitude),lon:num(fd.longitude),status:String(fd.status??'')})).filter(e=>!isNaN(e.t))}
+async function fetchLive(){const c=S.cfg;let u=`https://api.thingspeak.com/channels/${encodeURIComponent(c.ch)}/feeds.json?results=300&location=true&status=true&_=${Date.now()}`;
  if(c.rk)u+=`&api_key=${encodeURIComponent(c.rk)}`;
  const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(`ThingSpeak answered ${r.status}: check the channel ID.`);
  const j=await r.json();if(!j||!j.channel)throw new Error('This channel is private: add its read API key under Connect.');
+ const fds=Array.isArray(j.feeds)?j.feeds:[],newId=fds.length?+fds[fds.length-1].entry_id:+j.channel.last_entry_id,prevId=+S.meta?.lastId;
+ if(S.meta&&String(j.channel.id)===String(S.meta.id)&&prevId>0&&newId>0&&newId<prevId&&prevId-newId<200){S.err='';return}
  ingest(j);S.err='';
  if(c.bt){try{S.ctl.mission=await blynkGet('V3');S.ctl.sprayer=await blynkGet('V4');S.bkOk=true}catch(e){S.bkOk=false}}}
 /* ThingSpeak unreachable on first load: use the saved snapshot next to this page, else demo data */
