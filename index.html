@@ -335,7 +335,7 @@ S.cfg=store.get('dcm-cfg')||{ch:HOME_CH};S.snap=store.get('dcm-snap');
 const pm=s=>{const m=/^M(\d+)/.exec(s||'');return m?+m[1]:0};
 const fmt=(v,d)=>v==null?'–':(+v).toFixed(d);
 const tm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+' s ago':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'};
+const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+' s ago':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' day'+(Math.round(s/86400)>1?'s':'')+' ago'};
 const lastVal=i=>{let a=null,b=null;for(let k=S.entries.length-1;k>=0;k--){const v=S.entries[k].f[i];if(v!=null){if(a==null)a=v;else{b=v;break}}}return[a,b]};
 
 /* ---------- analysis ---------- */
@@ -483,7 +483,7 @@ function renderBlynk(){
  gauge('g0',lastVal(0)[0],0,1,'',2);gauge('g1',lastVal(5)[0],0,100,'%',0);gauge('g2',lastVal(1)[0],0,60,'%',0);
  const can=S.mode==='demo'||(S.mode==='live'&&!!S.cfg.bt);
  for(const[n,on,off]of[['mission','Flying','Recalled: stays on the pad'],['sprayer','On','Off']]){const b=$('sw-'+n);b.setAttribute('aria-checked',S.ctl[n]);b.disabled=!can;$('sw-'+n+'-l').textContent=S.ctl[n]?on:off}
- const L=S.entries[S.entries.length-1],fresh=S.mode==='demo'||(L&&Date.now()-L.t<90000);
+ const L=S.entries[S.entries.length-1],fresh=S.mode==='demo'||(L&&Date.now()-L.t<120000);
  const ob=$('bk-on');ob.className='online'+(fresh?'':' off');ob.lastElementChild.textContent=fresh?'Online':'Offline';
  const ev=alerts().filter(a=>a.code).slice(0,4);
  $('bk-ev').innerHTML=ev.length?ev.map(a=>`<li><code>${a.code}</code><small>${esc(tm(a.t))}</small><span>${esc(a.st)}</span></li>`).join(''):'<li><span>No events yet</span></li>';
@@ -508,7 +508,8 @@ $('copy').addEventListener('click',()=>{const q=v=>/[",\n]/.test(v)?'"'+v.replac
 /* ---------- header and routing ---------- */
 function renderHead(){const m=$('mode'),L=S.entries[S.entries.length-1];
  m.className='chip'+(S.mode==='live'?' live':'');
- m.lastElementChild.textContent=S.mode==='live'?`Live · ThingSpeak channel ${S.meta?.id??S.cfg.ch} · ${L?'last entry '+ago(+L.t):'no entries yet'}`:S.mode==='snap'?`Snapshot · channel ${S.meta?.id??''} · last entry ${L?new Date(+L.t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–'}`:'Simulated demo data, sped up 5×';
+ const stale=S.mode==='live'&&L&&Date.now()-L.t>600000;m.className='chip'+(S.mode==='live'&&!stale?' live':'');
+  m.lastElementChild.textContent=stale?`Drone not flying · channel ${S.meta?.id??S.cfg.ch} · last reading ${ago(+L.t)}`:S.mode==='live'?`Live · ThingSpeak channel ${S.meta?.id??S.cfg.ch} · ${L?'last entry '+ago(+L.t):'no entries yet'}`:S.mode==='snap'?`Snapshot · channel ${S.meta?.id??''} · last entry ${L?new Date(+L.t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–'}`:'Simulated demo data, sped up 5×';
  $('err').hidden=!S.err;$('err').textContent=S.err}
 const VIEWS=['overview','thingspeak','blynk','log','connect'];
 function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:'overview'}
@@ -531,7 +532,7 @@ async function fetchLive(){const c=S.cfg;let u=`https://api.thingspeak.com/chann
 async function fallback(e){clearInterval(S.timer);
  if(e instanceof TypeError){try{const r=await fetch('snapshot.json',{cache:'no-store'});const j=r.ok?await r.json():null;
   if(j&&Array.isArray(j.feeds)&&j.feeds.length){S.mode='snap';ingest(j);
-   S.err=`Pages on claude.ai can't contact ThingSpeak, so this shows a saved copy of channel ${S.meta.id}'s last ${S.entries.length} readings. The ThingSpeak tab links to the live channel.`;render();return}}catch(_){}}
+   S.err=`Pages on claude.ai can't contact ThingSpeak, so this shows ${S.entries.length} saved readings from channel ${S.meta.id}, ending with a complete survey. The ThingSpeak tab links to the live channel.`;render();return}}catch(_){}}
  const msg=(e instanceof TypeError?"Couldn't reach ThingSpeak. On claude.ai that's expected, because pages there can't contact other sites: open index.html from your computer. Elsewhere, check your internet connection.":e.message)+' Showing demo data meanwhile.';
  demo();S.err=msg;render()}
 let sim=null;
